@@ -1,0 +1,34 @@
+# Braz De Pina
+
+> Principal Designer at Microsoft AI, in Redmond, WA. I’ve been a designer for twenty years, across brand, product, 3D and code. I live in Redmond and work at Microsoft AI.
+
+This is his portfolio. The pages are drawn by script; the files below hold the same facts as plain text.
+
+## Résumé
+
+- [Résumé, Markdown](https://brazdepina.com/resume/resume.md): summary, experience, skills, selected work, education, writing
+- [Résumé, JSON Resume](https://brazdepina.com/resume/resume.json): the same, structured (jsonresume.org v1.0.0)
+- [Résumé, PDF](https://brazdepina.com/resume/Braz-De-Pina-Resume.pdf): two pages, US Letter
+- [Résumé, web](https://brazdepina.com/resume/): the sheet as a page
+
+## The site
+
+- [Home](https://brazdepina.com/): who he is, selected work
+- [Work](https://brazdepina.com/?s=work): every case and piece
+- [Articles](https://brazdepina.com/?s=articles): 10 pieces on design, leadership and working with AI
+- [About](https://brazdepina.com/?s=about): experience and how he works
+
+## Selected work
+
+- [DOS](https://brazdepina.com/?s=dos): A reading app that plans a book by its chapters and draws a poster for each, built with AI agents.
+- [Uber Rebrand](https://brazdepina.com/?s=uber/rebrand): I joined Uber as its 2018 rebrand began, and stress-tested the new identity before launch.
+- [KUROKO 01](https://brazdepina.com/?s=kuroko): A studio of AI agents I designed: one director and nineteen specialists that design and build apps inside VS Code.
+- [Dotetsu](https://brazdepina.com/?s=dotetsu): I built my own 3D tool for the part I care about, the surface. It sits between model and render.
+- [Uber Beacon](https://brazdepina.com/?s=uber/beacon): The brand of the new Uber Beacon: its light, its type, its box and its launch.
+
+## Contact
+
+- oi@brazdepina.com
+- [LinkedIn](https://www.linkedin.com/in/braz-de-pina-67352923/)
+- [Behance](https://www.behance.net/brazdepina)
+- [Instagram](https://www.instagram.com/brazdepina.exp)

@@ -1,0 +1,235 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jsonresume/resume-schema/v1.0.0/schema.json",
+  "basics": {
+    "name": "Braz De Pina",
+    "label": "Principal Designer, Microsoft AI",
+    "email": "oi@brazdepina.com",
+    "url": "https://brazdepina.com",
+    "summary": "I’ve been a designer for twenty years, across brand, product, 3D and code. I live in Redmond and work at Microsoft AI. I’m a Principal Designer at Microsoft AI. I design AI experiences, prototypes and design systems for advertising and monetization, and I build most of what I design. I started in brand identity, with my own studio in Brazil and then on Uber’s core brand team. I moved into product at Microsoft and Nubank.",
+    "location": {
+      "city": "Redmond",
+      "region": "WA",
+      "countryCode": "US"
+    },
+    "profiles": [
+      {
+        "network": "LinkedIn",
+        "url": "https://www.linkedin.com/in/braz-de-pina-67352923/"
+      },
+      {
+        "network": "Behance",
+        "url": "https://www.behance.net/brazdepina"
+      },
+      {
+        "network": "Instagram",
+        "url": "https://www.instagram.com/brazdepina.exp"
+      }
+    ]
+  },
+  "work": [
+    {
+      "name": "Microsoft AI",
+      "position": "Principal Designer",
+      "startDate": "2026",
+      "summary": "I design AI experiences, prototyping workflows and design systems for Microsoft’s AI and advertising products. In my first ten months back I built more than forty prototypes with AI, so teams could test a concept early and agree sooner. Two are here: my team’s studio site and the Monetization Deck."
+    },
+    {
+      "name": "Nubank",
+      "position": "Principal Designer",
+      "startDate": "2025",
+      "endDate": "2026",
+      "summary": "On the Global Experience team, based in Seattle. I worked with the Chief Design Officer on design vision and strategy for the global app as Nubank expanded into new markets."
+    },
+    {
+      "name": "Microsoft",
+      "position": "Principal Product Designer",
+      "startDate": "2021",
+      "endDate": "2025",
+      "summary": "On the Experience Collective, the design studio that works across Microsoft 365. I led visual, UI and UX initiatives for the Microsoft 365 Copilot app and was on the core team for the Copilot icon. I also launched the Artefact studio brand, and the brand and design system of WindCrest, a caregiving app."
+    },
+    {
+      "name": "eBay",
+      "position": "Senior Lead Designer",
+      "startDate": "2020",
+      "endDate": "2021",
+      "summary": "On eBay’s core design team, I helped define the visual direction of its future global brand. I worked with product teams to make brand and product more consistent."
+    },
+    {
+      "name": "Uber",
+      "position": "Lead Brand Designer",
+      "startDate": "2017",
+      "endDate": "2020",
+      "summary": "One of the lead brand designers on Uber’s core global brand team. I worked on the 2018 rebrand with Wolff Olins. I led brand design for the IPO campaign, as the bridge between the brand, marketing and experience teams. I directed visual design for Uber Money, Uber Beacon and the Elevate Summit, and wrote the brand guidelines for Jump."
+    },
+    {
+      "name": "BR/BAUEN",
+      "position": "Co-founder, Creative Director",
+      "startDate": "2012",
+      "endDate": "2017",
+      "summary": "I co-founded the studio and led it as creative director. We launched more than a hundred brands in over ten countries. The work was selected for the Brazilian Graphic Design Biennial and featured on Brand New and The Dieline."
+    }
+  ],
+  "education": [
+    {
+      "institution": "PUC Goiás",
+      "area": "Graphic Design",
+      "studyType": "Bachelor",
+      "startDate": "2005",
+      "endDate": "2010"
+    }
+  ],
+  "skills": [
+    {
+      "name": "Brand identity",
+      "keywords": [],
+      "summary": "More than a hundred brands at BR/BAUEN, the studio co-founded in 2012. At Uber, the 2018 rebrand, Uber Money and the IPO campaign."
+    },
+    {
+      "name": "Design systems",
+      "keywords": [],
+      "summary": "77 Things, Uber’s new identity system pushed through a whole book. At Microsoft, the design system of WindCrest, a caregiving app."
+    },
+    {
+      "name": "Product design",
+      "keywords": [],
+      "summary": "Visual, UI and UX for the Microsoft 365 Copilot app. Then design vision and strategy for Nubank’s global app, with its Chief Design Officer."
+    },
+    {
+      "name": "AI tools",
+      "keywords": [],
+      "summary": "Products designed, then built by directing AI agents: a studio of twenty agents, a deck kit for a team, a 3D tool with an assistant inside."
+    },
+    {
+      "name": "3D and motion",
+      "keywords": [],
+      "summary": "Objects modelled in Plasticity, lit and animated in Cinema 4D and Redshift. Yanko Design has written about eleven of them."
+    },
+    {
+      "name": "Writing and talks",
+      "keywords": [],
+      "summary": "Pieces on design, leadership and working with AI, and talks in English and Portuguese. A profile by Microsoft Design in 2025."
+    }
+  ],
+  "languages": [
+    {
+      "language": "English"
+    },
+    {
+      "language": "Portuguese"
+    }
+  ],
+  "projects": [
+    {
+      "name": "DOS",
+      "description": "A reading app that plans a book by its chapters and draws a poster for each, built with AI agents.",
+      "startDate": "2026",
+      "roles": [
+        "Concept, product design, direction"
+      ],
+      "url": "https://brazdepina.com/?s=dos"
+    },
+    {
+      "name": "Uber Rebrand",
+      "description": "I joined Uber as its 2018 rebrand began, and stress-tested the new identity before launch.",
+      "startDate": "2018",
+      "roles": [
+        "Senior Brand Designer on the Brand Experience team, working with Wolff Olins and MCKL"
+      ],
+      "url": "https://brazdepina.com/?s=uber/rebrand"
+    },
+    {
+      "name": "KUROKO 01",
+      "description": "A studio of AI agents I designed: one director and nineteen specialists that design and build apps inside VS Code.",
+      "startDate": "2026",
+      "roles": [
+        "Concept, design, direction"
+      ],
+      "url": "https://brazdepina.com/?s=kuroko"
+    },
+    {
+      "name": "Dotetsu",
+      "description": "I built my own 3D tool for the part I care about, the surface. It sits between model and render.",
+      "startDate": "2026",
+      "roles": [
+        "Concept, design, CAD, direction"
+      ],
+      "url": "https://brazdepina.com/?s=dotetsu"
+    },
+    {
+      "name": "Uber Beacon",
+      "description": "The brand of the new Uber Beacon: its light, its type, its box and its launch.",
+      "startDate": "2020",
+      "roles": [
+        "Design direction, the pixel type, the packaging and the renders"
+      ],
+      "url": "https://brazdepina.com/?s=uber/beacon"
+    }
+  ],
+  "publications": [
+    {
+      "name": "Vague Leadership Became More Expensive",
+      "publisher": "LinkedIn",
+      "releaseDate": "2026-06-03",
+      "url": "https://www.linkedin.com/pulse/vague-leadership-became-more-expensive-braz-de-pina-ycfbc"
+    },
+    {
+      "name": "Breaking the mold",
+      "publisher": "Microsoft Design",
+      "releaseDate": "2025-07-29",
+      "url": "https://microsoft.design/articles/breaking-the-mold-braz-de-pina-on-the-evolution-of-creativity-and-design-in-this-ai-era/"
+    },
+    {
+      "name": "Selling Simplicity Over Complexity",
+      "publisher": "LinkedIn",
+      "releaseDate": "2025-06-30",
+      "url": "https://www.linkedin.com/pulse/selling-simplicity-over-complexity-braz-de-pina-7sfbc"
+    },
+    {
+      "name": "From Chaos to Clarity",
+      "publisher": "LinkedIn",
+      "releaseDate": "2025-05-29",
+      "url": "https://www.linkedin.com/pulse/from-chaos-clarity-braz-de-pina-vhpwe"
+    },
+    {
+      "name": "Copilot Dock: Designing a More Human Interface for AI",
+      "publisher": "LinkedIn",
+      "releaseDate": "2025-05-26",
+      "url": "https://www.linkedin.com/pulse/copilot-dock-designing-more-human-interface-ai-braz-de-pina-qqtwc"
+    },
+    {
+      "name": "The Quiet Skill That Changed Everything",
+      "publisher": "LinkedIn",
+      "releaseDate": "2025-05-06",
+      "url": "https://www.linkedin.com/pulse/quiet-skill-changed-everything-braz-de-pina-v06df"
+    },
+    {
+      "name": "Designing for the Brain: What Cognitive Load Teaches Us About Better UX",
+      "publisher": "LinkedIn",
+      "releaseDate": "2025-04-30",
+      "url": "https://www.linkedin.com/pulse/designing-brain-what-cognitive-load-teaches-us-better-braz-de-pina-tnpsc"
+    },
+    {
+      "name": "The Invisible Foundations of Good Design",
+      "publisher": "LinkedIn",
+      "releaseDate": "2025-04-28",
+      "url": "https://www.linkedin.com/pulse/invisible-foundations-good-design-braz-de-pina-ntnmc"
+    },
+    {
+      "name": "A Trajetória de um designer brasileiro até a Microsoft",
+      "publisher": "YouTube",
+      "releaseDate": "2023-11-16",
+      "url": "https://www.youtube.com/watch?v=wd8ZufsWFWE"
+    },
+    {
+      "name": "The nature of the things",
+      "publisher": "Medium",
+      "releaseDate": "2020-07-24",
+      "url": "https://medium.com/@brazpina/the-nature-of-the-things-88d3e4dba8aa"
+    }
+  ],
+  "meta": {
+    "canonical": "https://brazdepina.com/resume/resume.json",
+    "version": "v1.0.0",
+    "lastModified": "2026-11-29T07:39:24.515Z"
+  }
+}

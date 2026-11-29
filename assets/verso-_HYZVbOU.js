@@ -35,8 +35,14 @@ export interface Verso {
   /** The camera gone round the middle of the window by phi (radians, about the up-and-down axis) and come near by
    *  near (pixels): the parts by the camera itself, the drawing under them by the same turn in the same perspective. */
   turn(phi: number, near: number): void;
-  /** Settles once the parts stand (true), or once it is known they cannot (false). */
+  /** Settles once the parts of the first screens stand (true), or once it is known they cannot (false). */
   readonly ready: Promise<boolean>;
+  /** Settles once the screens after the first stand too. */
+  readonly more: Promise<void>;
+  /** How what does not stand yet is built: 'hot', a frame's worth every frame (while the site's picture fails over the
+   *  back, which hides an uneven frame); 'rest', not at all (while the picture goes out, so every frame of it is
+   *  whole); 'idle', in the moments the frames spare (once the back is shown). */
+  pace(p: 'hot' | 'rest' | 'idle'): void;
   /** The boards that feed the front nothing, and why (versomachine.ts, down()): what main.ts reads as text. */
   down(): Array<{ ch: string; why: string }>;
 }
@@ -77,6 +83,44 @@ const SOURCES: Record<string, () => Promise<{ default: string }>> = {
 };
 const TURNS = new Set(['knob', 'pot']), THROWS = new Set(['toggle', 'slide', 'dip', 'jumper', 'relay', 'sd', 'tag', 'socket']);
 
+// ── The panel laid aside before it is asked for (main.ts: once the site rests, or as the pointer nears Backend): its
+//    board, and the boards past the chapters, laid in the worker. A press then finds them made, and no frame is held
+//    while a board is laid. (Braz, 2026-11-28: "procurando formas de otimizar o modo backend sem retirar nenhum
+//    feature, sem diminuir nada… dar a ilusão de que é super smooth".) Taken once: a board grows with its panel.
+type Ex = NonNullable<ReturnType<typeof expansion>>;
+interface Aside { W: number; solid: boolean; key: number; B: Board | null; ex: Map<number, Ex | null>; wk: Worker | null; waits: Array<() => void> }
+let aside: Aside | null = null, asideKey = 1e6;
+const solidHere = (reduced: boolean) => !reduced && new URLSearchParams(location.search).get('verso') !== '2d' && webgl2();
+/** The board for this window laid aside in the worker (once per width). */
+export function prepare(reduced: boolean): void {
+  const W = innerWidth, solid = solidHere(reduced);
+  if (aside && aside.W === W && aside.solid === solid) return;
+  aside?.wk?.terminate();
+  const a: Aside = { W, solid, key: ++asideKey, B: null, ex: new Map(), wk: null, waits: [] };
+  aside = a;
+  const free = () => { for (const f of a.waits.splice(0)) f(); };
+  try {
+    const wk = new Worker(new URL('./versoworker.ts', import.meta.url), { type: 'module' });
+    a.wk = wk;
+    wk.onmessage = (e: MessageEvent<{ key: number; board?: Board; n?: number; ex?: Ex | null }>) => {
+      if (e.data.key !== a.key) return;
+      if (e.data.board) { a.B = e.data.board; tick('board laid aside'); free(); return; }
+      if (e.data.n !== undefined) { a.ex.set(e.data.n, e.data.ex ?? null); if (!e.data.ex) { wk.terminate(); a.wk = null; } }
+    };
+    wk.onerror = () => { wk.terminate(); a.wk = null; if (aside === a) aside = null; free(); };
+    wk.postMessage({ W, solid, key: a.key, board: true });
+  } catch { aside = null; }
+}
+/** Settles when the board laid aside for this window stands, or after \`ms\` (the panel then lays its own). */
+export function prepared(reduced: boolean, ms: number): Promise<void> {
+  prepare(reduced);
+  const a = aside;
+  if (!a || a.B) return Promise.resolve();
+  return new Promise((res) => { a.waits.push(res); setTimeout(res, ms); });
+}
+
+/** In development, when each step of opening the back was reached (ms after the first): window.__vsT. */
+const tick = (name: string): void => { if (!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) return; const w = window as unknown as { __vsT?: Array<[string, number]> }; (w.__vsT ??= []).push([name, Math.round(performance.now())]); };
 export function openVerso(host: VersoHost): Verso {
   const reduced = host.reduced();
   const coarse = matchMedia('(pointer: coarse)').matches;
@@ -119,7 +163,7 @@ export function openVerso(host: VersoHost): Verso {
   };
   const solidCanvas = el.querySelector<HTMLCanvasElement>('.vs-solid')!;
   // the parts stand in three dimensions where they can; ?verso=2d keeps the drawing as it was (backups/verso-2d-2026-11-23)
-  let solid = !reduced && new URLSearchParams(location.search).get('verso') !== '2d' && webgl2();
+  let solid = solidHere(reduced);
   let solids: Solids | null = null;
   hands(el);
   el.dataset.hand = 'point';
@@ -134,9 +178,11 @@ export function openVerso(host: VersoHost): Verso {
   let left = false;
   let stood: (ok: boolean) => void = () => undefined;
   const ready = new Promise<boolean>((res) => { stood = res; });
+  let moreStood: () => void = () => undefined;
+  const more = new Promise<void>((res) => { moreStood = res; });
   let ledDots: SVGCircleElement[] = [], ledCols = 0, wave: SVGPolylineElement | null = null;
   let rotors: Array<{ g: SVGGElement; a: number; id: string }> = [];
-  let message = columns(coarse ? '  ONE FINGER SCROLLS  ·  TAP TO PRESS  ·  HOLD A KNOB TO TURN IT  ·  TWO FINGERS PEEL A STICKER  ·  ' : \`  \${story.name}  ·  VERSO  ·  \`), msgAt = 0;
+  let message = columns(coarse ? '  ONE FINGER SCROLLS  ·  TAP TO PRESS  ·  HOLD A KNOB TO TURN IT  ·  TOUCH A STICKER AND DRAG TO PEEL IT  ·  ' : \`  \${story.name}  ·  VERSO  ·  \`), msgAt = 0;
   let pres: Array<{ pre: HTMLPreElement; file: string; find: string; n: number; live: boolean; at: number; lines: string[]; id: string; cur: number; stop: number; top: number; h: number }> = [];
   const texts: Record<string, string> = {};
   let typed = '', expN = 0, expBusy = false; // what is typed; the boards added past the last chapter
@@ -293,30 +339,75 @@ export function openVerso(host: VersoHost): Verso {
   // ── what the parts are built from, a little at a time: one part, or a few cables, then the next while the frame has
   //    time to spare, so that no frame waits for a board to be built; what is built is sealed into the drawing at the
   //    end of each stretch of the panel
-  type Job = { s: Board['solids']; c: Board['cables']; seal: boolean };
+  //    (\`then\`: what a stretch's end is waited for by; \`y\`: where a stretch of parts stands, to bring the nearest first)
+  type Job = { s: Board['solids']; c: Board['cables']; seal: boolean; y?: number; then?: () => void };
   const jobs: Job[] = [];
-  let pumping = false;
+  let pumping = false, hotRaf = 0, hotSince = 0;
+  // A phone (Braz, 2026-11-28: "revise o modo backend para mobile, tá muito ruim, super travado"): nothing is built
+  // while the board runs under a finger. The board is moved by the page's own frames, so a part built in one of them
+  // is a frame the whole board stands still; and a phone has no idle moments to offer (no requestIdleCallback in
+  // Safari), so the building ran on a clock, through the fling. What is not built yet shows as its drawing until the
+  // board rests; then the nearest comes first (reorder), in larger bites.
+  let movedAt = 0, fingerOn = false;
+  const onTheMove = () => coarse && (fingerOn || performance.now() - movedAt < 450); // (a finger on the glass, or the board not yet at rest half a second)
+  // hot while the site's picture fails over the back (main.ts sets the pace); idle where the back shows itself
+  let pace: 'hot' | 'rest' | 'idle' = host.turn && !reduced ? 'hot' : 'idle';
+  const HOT_MS = 16; // a frame's worth of building, every frame, while the failing picture hides an uneven frame
+  /** One step of what is to be built: a part, two cables, or a stretch's seal (true: the heaviest step, the turn's last). */
+  const step = (S: NonNullable<typeof solids>): boolean => {
+    const j = jobs[0];
+    if (j.s.length) { S.build(j.s.splice(0, 1)); return false; }
+    if (j.c.length) { S.layCables(j.c.splice(0, 2)); return false; }
+    jobs.shift();
+    if (j.seal) S.seal();
+    j.then?.();
+    return j.seal;
+  };
+  const pumpHot = () => {
+    hotRaf = 0;
+    const S = solids;
+    if (!S || left) { jobs.length = 0; return; }
+    if (pace !== 'hot') return;
+    // (never hot for long: whoever set it and went away leaves the back to its idle moments)
+    if (performance.now() - hotSince > 6000) { pace = 'idle'; schedule(); return; }
+    const t0 = performance.now();
+    while (jobs.length && performance.now() - t0 < HOT_MS) if (step(S)) break;
+    if (jobs.length) hotRaf = requestAnimationFrame(pumpHot);
+  };
   const ric = (window as Window & { requestIdleCallback?: (f: (d: IdleDeadline) => void, o?: { timeout: number }) => number }).requestIdleCallback;
   const pump = (d?: IdleDeadline) => {
     pumping = false;
     const S = solids;
     if (!S || left) { jobs.length = 0; return; }
-    // (as much as the frame leaves; when the browser had none to give for a long while, one step only)
-    const t0 = performance.now(), budget = d && !d.didTimeout ? Math.min(12, Math.max(1, d.timeRemaining() - 1.5)) : 3;
-    while (jobs.length && performance.now() - t0 < budget) {
-      const j = jobs[0];
-      if (j.s.length) { S.build(j.s.splice(0, 1)); continue; }
-      if (j.c.length) { S.layCables(j.c.splice(0, 2)); continue; }
-      jobs.shift();
-      if (j.seal) { S.seal(); break; }
-    }
+    if (pace !== 'idle') { schedule(); return; }
+    if (onTheMove()) { pumping = true; setTimeout(() => pump(), 120); return; }
+    // (as much as the frame leaves; when the browser had none to give for a long while, one step only; a phone at rest
+    // gives half a frame at a time)
+    const t0 = performance.now(), budget = d && !d.didTimeout ? Math.min(12, Math.max(1, d.timeRemaining() - 1.5)) : coarse ? 7 : 3;
+    while (jobs.length && performance.now() - t0 < budget) if (step(S)) break;
     if (jobs.length) schedule();
   };
-  const schedule = () => { if (pumping) return; pumping = true; if (ric) ric(pump, { timeout: 1500 }); else setTimeout(() => pump(), 20); };
+  const schedule = () => {
+    if (pace === 'rest') return;
+    if (pace === 'hot') { if (!hotRaf) { if (!hotSince) hotSince = performance.now(); hotRaf = requestAnimationFrame(pumpHot); } return; }
+    if (pumping) return; pumping = true; if (ric) ric(pump, { timeout: 1500 }); else setTimeout(() => pump(), 20);
+  };
+  const setPace = (p: 'hot' | 'rest' | 'idle') => { if (p === pace) return; pace = p; hotSince = p === 'hot' ? performance.now() : 0; if (jobs.length) schedule(); };
+  /** Where the reader has gone far from what is being built, the stretches of parts nearest the window come first
+   *  (the cables keep their place after the parts they rest on). */
+  let orderedAt = -1;
+  const reorder = (at: number, VH: number) => {
+    if (jobs.length < 3 || Math.abs(at - orderedAt) < VH * 1.5 || jobs.some((j) => j.then)) return;
+    orderedAt = at;
+    const mid = at + VH / 2, head = jobs.splice(0, 1); // (the stretch in hand is finished first)
+    const parts = jobs.filter((j) => j.y !== undefined), others = jobs.filter((j) => j.y === undefined);
+    parts.sort((a, b) => Math.abs(a.y! - mid) - Math.abs(b.y! - mid));
+    jobs.length = 0; jobs.push(...head, ...parts, ...others);
+  };
   /** A stretch of the panel's parts and cables to build, in order of where they stand, sealed every 300 px. */
   const yOf = (q: object): number => { const o2 = q as { r?: { y: number } | number; c?: Pt; pts?: Pt[]; a?: Pt; y?: number; poly?: Pt[] }; return typeof o2.r === 'object' ? o2.r.y : o2.c ? o2.c.y : o2.pts?.length ? o2.pts[0].y : o2.a ? o2.a.y : typeof o2.y === 'number' ? o2.y : o2.poly?.length ? o2.poly[0].y : 0; };
   const yMax = (q: Board['cables'][number]) => Math.max(q.a.y, q.b.y, ...(q.via ?? []).map((v) => v.y));
-  const queue = (list: Board['solids'], cables: Board['cables'], from = 0) => {
+  const queue = (list: Board['solids'], cables: Board['cables'], from = 0, then?: () => void) => {
     // (the spine down a board is a long part: its bars, then its insulators three at a time, each a step of its own)
     const split = list.flatMap((q): Board['solids'] => {
       if (q.k !== 'busbar' || q.posts.length <= 3) return [q];
@@ -327,14 +418,14 @@ export function openVerso(host: VersoHost): Verso {
     // (from where the panel opened: what stands under it first, in order, then what stands over it, nearest first)
     const ss = split.sort((a, b) => yOf(a) - yOf(b)), cs = [...cables].sort((a, b) => Math.abs(yMax(a) - from) - Math.abs(yMax(b) - from));
     for (const run of [ss.filter((q) => yOf(q) >= from), ss.filter((q) => yOf(q) < from).reverse()]) {
-      for (let i = 0; i < run.length;) { const y0 = yOf(run[i]), part: Board['solids'] = []; while (i < run.length && Math.abs(yOf(run[i]) - y0) < 300) part.push(run[i++]); jobs.push({ s: part, c: [], seal: true }); }
+      for (let i = 0; i < run.length;) { const y0 = yOf(run[i]), part: Board['solids'] = []; while (i < run.length && Math.abs(yOf(run[i]) - y0) < 300) part.push(run[i++]); jobs.push({ s: part, c: [], seal: true, y: y0 }); }
     }
     // (a cable once everything it may rest on stands)
     for (let i = 0; i < cs.length;) { const part = cs.slice(i, i + 12); i += 12; jobs.push({ s: [], c: part, seal: true }); }
+    if (then) jobs.push({ s: [], c: [], seal: false, then });
     schedule();
   };
   // the boards past the chapters, laid in a worker of their own as soon as the back is drawn, kept until they are wanted
-  type Ex = NonNullable<ReturnType<typeof expansion>>;
   let worker: Worker | null = null, wKey = 0, H0 = 0;
   const ahead = new Map<number, Ex | null>();
   const layAhead = (W: number) => {
@@ -357,9 +448,27 @@ export function openVerso(host: VersoHost): Verso {
   const draw = () => {
     const W = scroller.clientWidth || innerWidth;
     jobs.length = 0;
-    B = build(W, solid);
+    tick('draw');
+    const got = aside && aside.W === W && aside.solid === solid && aside.B ? aside : null;
+    if (got) aside = null;
+    B = got?.B ?? build(W, solid);
+    tick(got ? 'board taken' : 'board laid');
     H0 = B.H;
-    layAhead(W);
+    if (got) {
+      // (its worker goes on laying the boards past the chapters, for this panel now)
+      worker?.terminate(); worker = null; ahead.clear(); wKey++;
+      for (const [n, ex] of got.ex) ahead.set(n, ex);
+      const wk = got.wk;
+      if (wk) {
+        worker = wk;
+        wk.onmessage = (e: MessageEvent<{ n?: number; ex?: Ex | null }>) => {
+          if (e.data.n === undefined) return;
+          if (e.data.n >= expN) ahead.set(e.data.n, e.data.ex ?? null);
+          if (!e.data.ex) { wk.terminate(); if (worker === wk) worker = null; }
+        };
+        wk.onerror = () => { wk.terminate(); if (worker === wk) worker = null; };
+      }
+    } else layAhead(W);
     drawCart(W); cartRange();
     expN = 0;
     ctls = new Map(B.ctls.map((c) => [c.id, c]));
@@ -392,6 +501,7 @@ export function openVerso(host: VersoHost): Verso {
       return { pre, file: l.file, find: l.find, n: l.n, live: true, at: 0, lines: [], id: l.id, cur: 0, stop: 0, top: l.r.y, h: l.r.h };
     });
     fillRoms();
+    tick('panel drawn');
     // what can be done here, for whoever reads it without the drawing
     srNav.innerHTML = \`<h2>\${B.chapters.length} boards</h2><ul>\${B.chapters.map((c) => \`<li><button type="button" data-go="ch:\${c.id}">\${c.n} \${c.name}</button></li>\`).join('')}</ul>\` +
       \`<h2>Cases</h2><ul>\${B.parts.filter((p) => p.act?.k === 'case').map((p) => \`<li><button type="button" data-go="go:\${p.id}">\${cases[p.id as keyof typeof cases]?.name ?? p.name}</button></li>\`).join('')}</ul>\` +
@@ -408,17 +518,32 @@ export function openVerso(host: VersoHost): Verso {
         const s0 = scroller.scrollTop, cut0 = scroller.clientHeight * 1.3, reach = scroller.clientHeight;
         const first = (q: Board['solids'][number]) => yOf(q) >= s0 - reach && yOf(q) < s0 + cut0 + reach;
         const firstC = (q: Board['cables'][number]) => Math.min(q.a.y, q.b.y, ...(q.via ?? []).map((v) => v.y)) >= s0 - reach && yMax(q) < s0 + cut0;
-        solids = m.laySolids({ canvas: solidCanvas, scroller, solids: B.solids.filter(first), cables: B.cables.filter(firstC) });
-        if (solids) { const Sx = solids, rest = B.solids.filter((q) => !first(q)), restC = B.cables.filter((q) => !firstC(q)); setTimeout(() => { if (!left && solids === Sx && B === Bn) queue(rest, restC, s0); }, 1200); }
+        tick('solids fetched');
+        // Since 2026-11-28 the scene alone is made at once; the first screens' parts are built a step at a time while
+        // the site's picture fails over the back (pace 'hot'), and \`ready\` settles when they stand; then the two
+        // screens after them (\`more\`), then the rest in the moments the frames spare. Before, the first screens were
+        // built in one go, and the window was held some 400 ms while they were.
+        solids = m.laySolids({ canvas: solidCanvas, scroller, solids: [], cables: [] });
+        tick('scene made');
+        if (solids) {
+          const Sx = solids, mine = () => !left && solids === Sx && B === Bn;
+          const end1 = s0 + cut0 + reach, end2 = end1 + 2 * scroller.clientHeight;
+          const next = (q: Board['solids'][number]) => !first(q) && yOf(q) >= end1 && yOf(q) < end2;
+          const nextC = (q: Board['cables'][number]) => !firstC(q) && Math.min(q.a.y, q.b.y, ...(q.via ?? []).map((v) => v.y)) >= s0 - reach && yMax(q) < end2 - reach;
+          queue(B.solids.filter(first), B.cables.filter(firstC), s0, () => { tick('first screens built'); if (mine()) stood(true); });
+          queue(B.solids.filter(next), B.cables.filter(nextC), s0, () => { tick('two more screens built'); moreStood(); });
+          queue(B.solids.filter((q) => !first(q) && !next(q)), B.cables.filter((q) => !firstC(q) && !nextC(q)), s0);
+          orderedAt = s0;
+        }
         // for the probe in development: how true the cables lie
         if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __vsAudit?: () => unknown }).__vsAudit = () => solids?.audit();
         if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __vsB?: () => Board }).__vsB = () => B;
         // where the parts cannot stand, the drawing is drawn again as it was
         if (!solids) { solid = false; draw(); }
         if (solids) solids.orbit(orbit.phi, orbit.near);
-        stood(!!solids);
-      }).catch((e) => { console.error(e); solid = false; draw(); stood(false); });
-    } else stood(false);
+        else { stood(false); moreStood(); }
+      }).catch((e) => { console.error(e); solid = false; draw(); stood(false); moreStood(); });
+    } else { stood(false); moreStood(); }
   };
   const fillRoms = () => {
     for (const p of pres) {
@@ -434,6 +559,9 @@ export function openVerso(host: VersoHost): Verso {
   };
   for (const [f, load] of Object.entries(SOURCES)) void load().then((m) => { texts[f] = m.default; fillRoms(); }).catch(() => {});
   draw();
+  // for the probes in development: how many parts in the window do not stand yet (tools/probes/vlag.mjs)
+  if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __vsLag?: () => number }).__vsLag = () => { const t = scroller.scrollTop, b = t + scroller.clientHeight; let n = 0; for (const j of jobs) for (const q of j.s) { const yy = yOf(q); if (yy >= t - 60 && yy <= b) n++; } return n; };
+  if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __vsLeft?: () => number }).__vsLeft = () => jobs.reduce((n, j) => n + j.s.length + j.c.length, 0);
   // for the probes in development: a control worked by its id, drawn in parts or not (and what the boards leave down)
   if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) Object.assign(window as unknown as Record<string, unknown>, { __vsWork: (cid: string) => { const c = ctls.get(cid); return c ? machine.work(c) : 'none'; }, __vsDown: () => machine.down() });
 
@@ -726,16 +854,18 @@ export function openVerso(host: VersoHost): Verso {
 
   // ── fingers. A phone or a tablet has no hand to hover with, so the board is worked differently: one finger scrolls
   //    it, always (nothing on it takes a finger that is on its way somewhere); a tap presses what is under it; a finger
-  //    held still takes a knob and turns it as it goes (a tap steps it); two fingers on a sticker, a strip of tape or a
-  //    sheet of notes pinch it and peel it off as they go, and let it go where they lift; the pencil, picked up, writes
+  //    held still takes a knob and turns it as it goes (a tap steps it); a finger put on a sticker, a strip of tape or a
+  //    sheet of notes and left there a moment (TAKE_MS, a tenth of a second: a swipe is already on its way by then) has
+  //    it, peels it off as it goes and lets it go where it lifts (Braz, 2026-11-28: "os adesivos não estão intuitivos
+  //    de tirar, tinha que ser um simples toque do dedo"; until then only two fingers did, which still do); the pencil, picked up, writes
   //    under one finger on the paper. What a finger is on lights while it is down, and the probe's strip names it over
   //    the finger, with what a finger does to it. Pinching elsewhere zooms the page, as anywhere else on a phone.
-  const HOLD_MS = 380, SLOP = 10;
-  type Mode = 'wait' | 'scroll' | 'turn' | 'write' | 'peel';
-  let finger: { id: number; x0: number; y0: number; x: number; y: number; t0: number; mode: Mode; timer: number } | null = null;
+  const HOLD_MS = 380, SLOP = 10, TAKE_MS = 110, TAKE_SLOP = 6;
+  type Mode = 'wait' | 'scroll' | 'turn' | 'write' | 'peel' | 'take';
+  let finger: { id: number; x0: number; y0: number; x: number; y: number; t0: number; mode: Mode; timer: number; arm: number; on: { id: string; sheet: boolean } | null } | null = null;
   let pinch: { id: string; dx: number; dy: number } | null = null, quietT = 0, flung = 0;
   // (a finger put down on a board still running from a fling stops it, and presses nothing)
-  scroller.addEventListener('scroll', () => { if (!finger || finger.mode === 'scroll') flung = performance.now(); }, { passive: true });
+  scroller.addEventListener('scroll', () => { movedAt = performance.now(); if (!finger || finger.mode === 'scroll') flung = performance.now(); }, { passive: true });
   const at = (x: number, y: number) => ({ clientX: x, clientY: y, pointerId: -1, pointerType: 'touch', target: document.elementFromPoint(x, y) }) as unknown as PointerEvent;
   const buzz = () => { try { navigator.vibrate?.(8); } catch { /* no motor */ } };
   /** Light what a finger is on and name it over the finger. */
@@ -759,20 +889,34 @@ export function openVerso(host: VersoHost): Verso {
       f.mode = 'turn'; buzz();
       drag = { c, x: f.x, y: f.y, a0: machine.angle(c), t0: scroller.scrollTop, moved: false, id: -1 };
       tell('Turn it');
-    } else { const sk2 = stickerUnder(ev, c); if (sk2 || sheetUnder(ev)) tell(sk2?.act === 'take' ? 'Two fingers to pick it up' : 'Two fingers to peel'); }
+    } else { const sk2 = stickerUnder(ev, c); if (sk2 || sheetUnder(ev)) tell(sk2?.act === 'take' ? 'Touch and drag to pick it up' : 'Touch and drag to peel'); }
+  };
+  if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __vsFinger?: unknown }).__vsFinger = () => (finger ? { mode: finger.mode, on: finger.on } : null);
+  /** A finger left a moment on a sticker, a strip of tape or a sheet: it has it, lifted under the finger. */
+  const takeAt = () => {
+    const f = finger;
+    if (!f || f.mode !== 'wait' || !f.on || !solids) return;
+    clearTimeout(f.timer);
+    f.mode = 'take';
+    const c: Ctl = f.on.sheet ? { id: f.on.id, kind: 'sticker', r: { x: 0, y: 0, w: 0, h: 0 }, ch: '', label: 'A sheet of notes', act: 'peel' } : stickers.get(f.on.id)!;
+    drag = { c, x: f.x, y: f.y, a0: 0, t0: scroller.scrollTop, moved: false, id: -1 };
+    pinch = { id: f.on.id.split(':')[0], dx: 0, dy: 0 };
+    const q = onPanel(at(f.x, f.y)); solids.peel(f.on.id, 'grab', q.x, q.y);
+    buzz(); tell(c.act === 'take' ? 'Pick it up' : 'Peel');
   };
   const onTouchStart = (e: TouchEvent) => {
+    fingerOn = true;
     if ((e.target as Element).closest?.('button, a, .vs-sr')) return; // the carriage, Back and the index keep their own
     if (e.touches.length >= 2) {
       // a second finger: with the first it takes a sticker, or the two are the page's own pinch (and the first takes nothing)
       if (finger && finger.mode !== 'wait' && finger.mode !== 'scroll') return;
-      if (!pinchStart(e) && finger) { clearTimeout(finger.timer); finger.mode = 'scroll'; hush(); }
+      if (!pinchStart(e) && finger) { clearTimeout(finger.timer); clearTimeout(finger.arm); finger.mode = 'scroll'; hush(); }
       return;
     }
     const t = e.changedTouches[0];
-    clearTimeout(finger?.timer ?? 0);
+    clearTimeout(finger?.timer ?? 0); clearTimeout(finger?.arm ?? 0);
     const stopping = performance.now() - flung < 120;
-    finger = { id: t.identifier, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, t0: performance.now(), mode: stopping ? 'scroll' : 'wait', timer: 0 };
+    finger = { id: t.identifier, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, t0: performance.now(), mode: stopping ? 'scroll' : 'wait', timer: 0, arm: 0, on: null };
     if (stopping) return;
     const ev = at(t.clientX, t.clientY);
     if (penHeld && solids && (sheetUnder(ev) || hitAt(ev)?.kind === 'paper')) {
@@ -785,6 +929,11 @@ export function openVerso(host: VersoHost): Verso {
     }
     touchAt(t.clientX, t.clientY);
     finger.timer = window.setTimeout(holdAt, HOLD_MS);
+    // a sticker, a strip of tape or a sheet under the finger: left on it a moment, the finger has it
+    if (solids && !penHeld) {
+      const c0 = hitAt(ev), sh = c0?.kind === 'pencil' ? null : sheetUnder(ev), sk = sh ? null : stickerUnder(ev, c0);
+      if (sh || sk) { finger.on = { id: sh ? sh[1] : sk!.id, sheet: !!sh }; finger.arm = window.setTimeout(takeAt, TAKE_MS); }
+    }
   };
   /** Two fingers down: on a sticker, a strip of tape or a sheet (under either finger, or between them), they take it. */
   const pinchStart = (e: TouchEvent): boolean => {
@@ -799,8 +948,8 @@ export function openVerso(host: VersoHost): Verso {
     }
     if (!hit) return false; // elsewhere two fingers are the page's own: a pinch zooms it
     e.preventDefault();
-    clearTimeout(finger?.timer ?? 0);
-    finger = { id: -2, x0: mx, y0: my, x: mx, y: my, t0: performance.now(), mode: 'peel', timer: 0 };
+    clearTimeout(finger?.timer ?? 0); clearTimeout(finger?.arm ?? 0);
+    finger = { id: -2, x0: mx, y0: my, x: mx, y: my, t0: performance.now(), mode: 'peel', timer: 0, arm: 0, on: null };
     const c: Ctl = hit.sheet ? { id: hit.id, kind: 'sticker', r: { x: 0, y: 0, w: 0, h: 0 }, ch: '', label: 'A sheet of notes', act: 'peel' } : stickers.get(hit.id)!;
     drag = { c, x: mx, y: my, a0: 0, t0: scroller.scrollTop, moved: false, id: -2 };
     pinch = { id: hit.id.split(':')[0], dx: hit.x - mx, dy: hit.y - my };
@@ -811,6 +960,7 @@ export function openVerso(host: VersoHost): Verso {
   const onTouchMove = (e: TouchEvent) => {
     const f = finger;
     if (!f) return;
+    movedAt = performance.now();
     if (f.mode === 'peel') {
       e.preventDefault();
       if (e.touches.length < 2 || !pinch || !solids) return;
@@ -828,6 +978,17 @@ export function openVerso(host: VersoHost): Verso {
       if (penHeld && solids) { const q = onPanel(at(f.x, f.y)); solids.pencil(penHeld, q.x, q.y, true); solids.write(penHeld, 'move', q.x, q.y); }
       return;
     }
+    if (f.mode === 'take') {
+      // the sticker in one finger: it comes off as the finger goes, and the board stays where it is
+      e.preventDefault();
+      if (!pinch || !solids) return;
+      if (drag && Math.hypot(f.x - drag.x, f.y - drag.y) > 3) drag.moved = true;
+      const q = onPanel(at(f.x, f.y)); solids.peel(pinch.id, 'pull', q.x, q.y);
+      pointer = { x: f.x, y: f.y - oy }; read();
+      return;
+    }
+    // (a finger on a sticker that sets off before it has it was on its way somewhere: the sticker stays)
+    if (f.mode === 'wait' && f.on && Math.hypot(f.x - f.x0, f.y - f.y0) > TAKE_SLOP) { clearTimeout(f.arm); f.on = null; }
     if (f.mode === 'turn' && drag) {
       e.preventDefault();
       const dx = f.x - drag.x, dy = f.y - drag.y;
@@ -838,9 +999,10 @@ export function openVerso(host: VersoHost): Verso {
       return;
     }
     // a finger on its way somewhere: the board is scrolling under it, and nothing it passed over is taken
-    if (f.mode === 'wait' && Math.hypot(f.x - f.x0, f.y - f.y0) > SLOP) { f.mode = 'scroll'; clearTimeout(f.timer); hush(); }
+    if (f.mode === 'wait' && Math.hypot(f.x - f.x0, f.y - f.y0) > SLOP) { f.mode = 'scroll'; clearTimeout(f.timer); clearTimeout(f.arm); hush(); }
   };
   const onTouchEnd = (e: TouchEvent) => {
+    if (!e.touches.length) { fingerOn = false; movedAt = performance.now(); }
     const f = finger;
     if (!f) return;
     if (f.mode === 'peel') {
@@ -854,9 +1016,17 @@ export function openVerso(host: VersoHost): Verso {
     }
     const t = Array.from(e.changedTouches).find((x) => x.identifier === f.id);
     if (!t) return;
-    clearTimeout(f.timer);
+    clearTimeout(f.timer); clearTimeout(f.arm);
     finger = null;
     if (f.mode === 'write') { e.preventDefault(); if (penHeld && solids) solids.write(penHeld, 'up', 0, 0); writing = null; quiet(); return; }
+    if (f.mode === 'take') {
+      // let go where the finger lifts; taken and let go without moving, it springs back, and says how it comes off
+      e.preventDefault();
+      if (pinch && solids) solids.peel(pinch.id, 'drop', 0, 0);
+      if (drag && !drag.moved) tell('Drag to peel');
+      pinch = null; drag = null; quiet();
+      return;
+    }
     if (f.mode === 'turn') {
       e.preventDefault();
       const d = drag; drag = null;
@@ -876,7 +1046,7 @@ export function openVerso(host: VersoHost): Verso {
         const id = sh ? sh[1] : sk!.id, q = onPanel(ev);
         solids.peel(id, 'grab', q.x, q.y);
         window.setTimeout(() => solids?.peel(id.split(':')[0], 'drop', 0, 0), 160);
-        tell(sk?.act === 'take' ? 'Two fingers to pick it up' : 'Two fingers to peel');
+        tell(sk?.act === 'take' ? 'Touch and drag to pick it up' : 'Touch and drag to peel');
       } else { down = true; release(ev); }
       quiet(1800);
       return;
@@ -884,11 +1054,12 @@ export function openVerso(host: VersoHost): Verso {
     quiet();
   };
   const onTouchCancel = () => {
+    fingerOn = false;
     const f = finger;
     finger = null;
     if (!f) return;
-    clearTimeout(f.timer);
-    if (f.mode === 'peel' && pinch && solids) solids.peel(pinch.id, 'drop', 0, 0);
+    clearTimeout(f.timer); clearTimeout(f.arm);
+    if ((f.mode === 'peel' || f.mode === 'take') && pinch && solids) solids.peel(pinch.id, 'drop', 0, 0);
     if (f.mode === 'write' && penHeld && solids) solids.write(penHeld, 'up', 0, 0);
     pinch = null; drag = null; writing = null; down = false; hush();
   };
@@ -944,10 +1115,13 @@ export function openVerso(host: VersoHost): Verso {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
     const target = scrollAt, VH = viewH;
-    y += (target - y) * (1 - Math.exp(-dt * (coarse ? 34 : 11)));
+    // (under a finger the board keeps to the finger: three quarters of the way each frame, where a desk's wheel is
+    // followed softly. It was 34 until 2026-11-28, a frame and a half behind the finger: "super travado")
+    y += (target - y) * (1 - Math.exp(-dt * (coarse ? 80 : 11)));
     if (Math.abs(target - y) < 0.2) y = target;
     place();
     for (const sh of sheets) { const on = sh.y1 > y - VH && sh.y0 < y + VH * 2; if (on !== sh.on) { sh.on = on; sh.el.style.display = on ? '' : 'none'; } }
+    reorder(target, VH);
     speed += (Math.min(Math.abs(y - lastY) / Math.max(dt, 1 / 120), 6000) - speed) * 0.08; lastY = y;
     const inView = (y0: number, y1: number) => y1 > y - 40 && y0 < y + VH + 40;
     const sec = Math.floor(Date.now() / 1000);
@@ -1075,6 +1249,8 @@ export function openVerso(host: VersoHost): Verso {
       place(); solids?.orbit(phi, near);
     },
     ready,
+    more,
+    pace: (p) => setPace(p),
     down: () => machine.down(),
     close: async () => {
       leave();

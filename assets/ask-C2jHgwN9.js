@@ -14,7 +14,7 @@ var e=`// ───────────────────────�
 // (Braz, 2026-11-28: "quase como um LLM mas sem AI… tudo com humor e carinho"). What he thinks is answered with his own
 // sentences, from the pieces Articles keeps (ask-said.json, read when the line is first used).
 // ─────────────────────────────────────────────────────────────────────────────
-import { cases, story, site, notes, experiments, work, live, articles, contact, people, type Article, type CaseId, type Section } from './content';
+import { resume, cases, story, site, notes, experiments, work, live, articles, contact, people, type Article, type CaseId, type Section } from './content';
 import { GLOSS } from './askself';
 import { bankIntent, bankFollow, bankControl, bankSay, bankAnother, bankRefs, bankFallback, bankCare, BANK_ENGINE, bankGroup } from './askbank';
 import { chat, away, subjectOf, langOf, type Kit, type Lang } from './asktalk';
@@ -480,6 +480,8 @@ const piecesAt = (p: Place): Row[] => work.pieces.filter((x) => fold(x.of) === f
 const placeRow = (p: Place): Row => ({ t: p.name, d: \`\${p.role} · \${yearsAt(p)}\`, act: p.cases.length || piecesAt(p).length ? { k: 'ask', q: \`What did he do at \${p.name}?\` } : { k: 'stop', id: 'experience' } });
 const flowRows = (g: number): Row[] => APPS[g].flows.map((t, j) => ({ t, d: APPS[g].name, act: { k: 'flow', g, j } as Act }));
 const EXPERIENCE: Row = { t: 'Experience', d: 'From now back to 2005', act: { k: 'stop', id: 'experience' } };
+const RESUME: Row = { t: 'Résumé (PDF)', d: 'Two pages, to download', act: { k: 'url', href: resume.pdf } };
+const RESUME_PAGE: Row = { t: 'Résumé, as a page', d: 'Also as text and JSON', act: { k: 'url', href: resume.page } };
 const BACK_ROW: Row = { t: 'Backend', d: 'The back of the site, drawn as hardware', act: { k: 'back' } };
 const LINKEDIN: Row = { t: 'LinkedIn', d: 'The fastest way to him', act: { k: 'url', href: LI.url } };
 // What he has written (content.ts, articles): his own pieces, and what others asked him (\`kind\`).
@@ -943,7 +945,7 @@ function answer(raw: string, st: AskState): Reply {
     const pg = to.find(([names]) => names.includes(bare));
     if (pg) return { say: pg[1], go: pg[2] };
     if (exact(q, ['on the home', 'home page', 'homepage', 'na home', 'the home', 'a home']) && exact(q, ['what', 'whats', 'o que', 'que']))
-      return { say: T('The home, top to bottom: his sentence, the reel, this line, About and three figures, the marks, selected work, selected experiments, Practice and the way to Work.', 'A home, de cima a baixo: a frase dele, o reel, esta linha, About e três números, as marcas, trabalhos escolhidos, experimentos escolhidos, Practice e o caminho para Work.'), rows: [{ t: 'About', d: 'Who, in a paragraph', act: { k: 'stop', id: 'about' } }, EXPERIENCE, { t: 'Work', d: 'The cases and the studies', act: { k: 'work' } }] };
+      return { say: T('The home, top to bottom: his sentence, the reel, this line, About and three figures, the marks, selected work, selected experiments, four facts set large and the way to Work.', 'A home, de cima a baixo: a frase dele, o reel, esta linha, About e três números, as marcas, trabalhos escolhidos, experimentos escolhidos, quatro fatos em letras grandes e o caminho para Work.'), rows: [{ t: 'About', d: 'Who, in a paragraph', act: { k: 'stop', id: 'about' } }, EXPERIENCE, { t: 'Work', d: 'The cases and the studies', act: { k: 'work' } }] };
   }
 
   // ── What he has written (Articles): a piece by its title, the page; and what the site keeps no record of
@@ -956,7 +958,13 @@ function answer(raw: string, st: AskState): Reply {
     const a = titled.a;
     return { say: \`“\${a.title}”, \${a.kind ? talkedOf(a) : \`on \${a.venue}\`}, \${monthOf(a)}.\${a.line ? \` “\${a.line}”\` : \` \${a.note ?? ''}\`}\`.trim(), rows: [artRow(a), ARTICLES] };
   }
-  const writes = exact(q, ['he writes', 'does he write', 'did he write', 'has he written', 'what has he written', 'writing', 'writings', 'article', 'articles', 'blog', 'essay', 'essays', 'medium', 'newsletter', 'thoughts', 'ele escreve', 'escreve', 'escreveu', 'artigo', 'artigos', 'textos', 'pensamentos', 'interviews', 'interviewed', 'an interview', 'any interview', 'q&a', 'entrevistas', 'deu entrevista']) || (exact(q, ['write', 'wrote', 'written']) && q.terms.length <= 3 && !exact(q, ['who wrote', 'written by', 'bio', 'biography', 'summary']) && !(pron && st.focus));
+  const pubNamed = ['brand new', 'the dieline', 'dieline', 'yanko design', 'yanko', 'biennial', 'bienal', 'dezeen'].some((x) => q.f.includes(\` \${x} \`));
+  if (pubNamed && loose) {
+    const name = ['brand new', 'dieline', 'yanko', 'biennial', 'bienal', 'dezeen'].find((x) => q.f.includes(\` \${x} \`) || q.f.includes(\` the \${x} \`))!;
+    const hit = SENTS.filter((x) => fold(x.s).includes(name === 'bienal' ? 'biennial' : name) && x.field !== 'credits');
+    if (hit.length) return { say: T(\`What the site says of it: “\${hit[0].s}”\`, \`O que o site diz disso: “\${hit[0].s}”\`), rows: [hit[0].act ? { t: hit[0].label, d: '', act: hit[0].act } : EXPERIENCE, RESUME_PAGE] };
+  }
+  const writes = !pubNamed && exact(q, ['he writes', 'does he write', 'did he write', 'has he written', 'what has he written', 'writing', 'writings', 'article', 'articles', 'blog', 'essay', 'essays', 'medium', 'newsletter', 'thoughts', 'ele escreve', 'escreve', 'escreveu', 'artigo', 'artigos', 'textos', 'pensamentos', 'interviews', 'interviewed', 'an interview', 'any interview', 'q&a', 'entrevistas', 'deu entrevista']) || (exact(q, ['write', 'wrote', 'written']) && q.terms.length <= 3 && !exact(q, ['who wrote', 'written by', 'bio', 'biography', 'summary']) && !(pron && st.focus));
   // talks, podcasts and mentoring: what he is open to (Contact); teaching and the press: the site keeps no list
   const talks = exact(q, ['workshop', 'workshops', 'give talks', 'gives talks', 'give a talk', 'talks at', 'public talks', 'a talk', 'talks', 'speaker', 'speak at', 'speaking at', 'speaking', 'keynote', 'panel', 'panels', 'podcast', 'podcasts', 'conference', 'conferences', 'mentor', 'mentors', 'mentoring', 'mentorship', 'palestra', 'palestras', 'palestrante', 'podcast', 'mentoria', 'mentorias', 'evento', 'eventos']);
   const press = !talks && (exact(q, ['press coverage', 'in the press', 'featured in', 'teach', 'teaches', 'teaching', 'taught', 'teacher', 'professor', 'deu aula', 'leciona', 'lecionou', 'lecture', 'lectures', 'imprensa', 'aulas', 'da aula', 'ensina']) || (exact(q, ['press']) && q.terms.length <= 3));
@@ -990,7 +998,7 @@ function answer(raw: string, st: AskState): Reply {
     const byYear = [...CASES].sort((a, b) => yearOf(b) - yearOf(a));
     return { say: T(\`\${cap(count(CASES.length, 'case'))}, newest first. Work also hangs \${count(experiments.length + work.pieces.length, 'study', 'studies')} and films among them.\`, \`\${CASES.length} cases, do mais novo ao mais antigo. O Work ainda tem \${experiments.length + work.pieces.length} estudos e filmes entre eles.\`), rows: listed([...byYear.map((x) => caseRow(x, p)), { t: 'Work', d: 'The cases and the studies', act: { k: 'work' } as Act }], 'newest first') };
   }
-  // (how much is written here: its own count is its secret since 2026-11-29, "não conte o segredo do search engine")
+  // (how much is written here: its own count is its secret since 2026-11-28, "não conte o segredo do search engine")
   if (exact(q, ['how many words', 'how many sentences', 'word count', 'how much text', 'quantas palavras', 'quantas frases', 'quanto texto'])) {
     return { say: T('That count is my secret to keep. What is written is all yours: start on Work.', 'Essa conta é segredo meu. O que está escrito é todo seu: começa pelo Work.'), rows: [{ t: 'Work', d: 'The cases and the studies', act: { k: 'work' } }, ARTICLES] };
   }
@@ -1031,7 +1039,14 @@ function answer(raw: string, st: AskState): Reply {
     // told to open it ("open contact", "take me to contact"), the page itself
     return { say: T(\`Write to \${site.email}, or on LinkedIn, the fastest way. Behance and Instagram have more of the work.\`, \`Escreve para \${site.email}, ou pelo LinkedIn, o jeito mais rápido. O Behance e o Instagram têm mais do trabalho.\`), rows: [...social(), CONTACT], go: doIt && any(q, ['contact', 'contato']) ? { k: 'contact' } : undefined };
   }
-  if (exact(q, ['cv', 'curriculum', 'curriculo', 'portfolio pdf', 'pdf']) || (lang !== 'pt' && exact(q, ['resume']))) return { say: T('The CV is this site: Experience runs from now back to 2005. LinkedIn has the document.', 'O currículo é este site: a Experience vai de hoje até 2005. O LinkedIn tem o documento.'), rows: [EXPERIENCE, LINKEDIN] };
+  // his skills: the six disciplines of Practice, which the résumé prints under Skills (2026-11-28)
+  if (exact(q, ['skills', 'his skills', 'skill set', 'skillset', 'hard skills', 'disciplines', 'his disciplines', 'habilidades', 'competencias', 'disciplinas']) && !ids.length && !part && app === undefined && !q.ws.includes('nineteen')) {
+    const six = (story.notes.items as Array<{ k: string }>).map((x) => low(x.k)).join(', ');
+    return { say: T(\`His résumé lists six: \${six}.\`, \`O currículo dele lista seis: \${six}.\`), rows: [RESUME_PAGE, RESUME, EXPERIENCE] };
+  }
+  // the résumé (2026-11-28: two sheets made from the site's words, public/resume; until then "The CV is this site… LinkedIn has the document")
+  if (exact(q, ['cv', 'curriculum', 'curriculo', 'curriculum vitae', 'portfolio pdf', 'pdf', 'his resume', 'your resume', 'the resume', 'a resume', 'resume pdf', 'download resume', 'download the resume', 'baixar curriculo', 'baixar o curriculo', 'baixar cv']) || (lang !== 'pt' && exact(q, ['resume'])) || /r[ée]sum[ée]/i.test(q.raw) && /é/i.test(q.raw))
+    return { say: T('His résumé is two pages, made from this site’s own words. The PDF is the first row; Experience here says the same.', 'O currículo dele tem duas páginas, feitas das palavras deste site. O PDF é a primeira linha; a Experience aqui diz o mesmo.'), rows: [RESUME, RESUME_PAGE, EXPERIENCE, LINKEDIN] };
   if (exact(q, ['salary', 'salario', 'compensation', 'how much does he charge', 'day rate', 'hourly rate', 'quanto cobra', 'remuneracao', 'pretensao'])) return { say: T('The site doesn’t talk about that. That conversation starts with him.', 'O site não fala disso. Essa conversa começa com ele.'), rows: [LINKEDIN] };
   if (!ids.length && !part && app === undefined && !study && exact(q, ['looking for work', 'looking for a new job', 'looking for a new role', 'open to opportunities', 'open to offers', 'open to new roles', 'job hunting', 'on the market', 'remotely', 'work from home', 'home office', 'procurando emprego', 'aberto a propostas', 'aberto a oportunidades', 'trabalha remoto', 'remotamente', 'available', 'availability', 'open to work', 'looking for a job', 'disponivel', 'disponibilidade', 'freelance', 'freela', 'notice period', 'start date', 'can he start', 'when can he start', 'start next', 'quando ele pode comecar', 'pode comecar', 'remote', 'remoto', 'relocate', 'relocation', 'mudaria', 'visa', 'visto', 'hybrid', 'hibrido', 'onsite', 'on site', 'in office', 'in the office', 'presencial', 'willing to travel', 'travel for work', 'can he travel', 'pode viajar', 'viajar a trabalho', 'work permit', 'green card', 'citizenship', 'cidadania', 'sponsorship', 'full time', 'part time', 'contract work', 'tempo integral', 'meio periodo'])) {
     return { say: T(\`The site doesn’t say. He’s based in \${story.place}; ask him directly.\`, \`O site não diz. Ele fica em \${story.place}; pergunta direto para ele.\`), rows: [LINKEDIN, CONTACT] };
@@ -1042,7 +1057,7 @@ function answer(raw: string, st: AskState): Reply {
     return { say: s ? \`\${s.role}\${grad ? \`, class of \${grad}\` : ''}. \${told(s.text)}\` : '', rows: [EXPERIENCE] };
   }
   if (!exact(q, ['programming', 'coding', 'code', 'program', 'programs', 'programacao', 'programar', 'programa']) && exact(q, ['languages', 'language', 'speak', 'speaks', 'idiomas', 'idioma', 'linguas', 'fala ingles', 'fala portugues', 'english', 'portuguese', 'portugues', 'ingles', 'spanish', 'espanhol', 'bilingual', 'bilingue'])) {
-    // (what the home's Practice prints: "talks in English and Portuguese"; About offered talks in either until 2026-11-29)
+    // (what the home's Practice prints: "talks in English and Portuguese"; About offered talks in either until 2026-11-28)
     const both = story.notes.items.some((x) => /English and Portuguese/i.test(x.text)) || contact.open.some((x) => /English or Portuguese/i.test(x.d));
     return { say: both ? T('English and Portuguese: the home says he gives talks in both. The site itself is written in English.', 'Inglês e português: a home diz que ele dá palestras nos dois. O site em si é escrito em inglês.') : 'The site doesn’t list languages. It is written in English, by him.', rows: [CONTACT, LINKEDIN] };
   }
@@ -1378,7 +1393,7 @@ function answer(raw: string, st: AskState): Reply {
     const f = story.facts.find((x) => /year/i.test(x.k));
     return { say: yearsSaid(lang), rows: [EXPERIENCE, ...PLACES.slice(0, 3).map(placeRow)] };
   }
-  if (any(q, ['industries', 'industry', 'sectors', 'setores', 'companies', 'company', 'clients', 'client', 'empresas', 'empresa', 'clientes', 'career', 'carreira', 'trajectory', 'history', 'historia', 'timeline', 'where has he worked', 'onde trabalhou', 'onde ele trabalhou', 'worked at', 'ja trabalhou', 'employers'])) {
+  if (any(q, ['industries', 'industry', 'sectors', 'setores', 'companies', 'company', 'clients', 'client', 'empresas', 'empresa', 'clientes', 'career', 'carreira', 'trajectory', 'history', 'historia', 'timeline', 'where has he worked', 'where did he work', 'where he worked', 'where he has worked', 'places he worked', 'worked before', 'onde trabalhou', 'onde ele trabalhou', 'onde ja trabalhou', 'worked at', 'ja trabalhou', 'employers'])) {
     return { say: T(\`\${cap(count(PLACES.length, 'chapter'))}, from now back to 2005. At BR/BAUEN alone, \${story.facts.find((x) => /brand/i.test(x.k))?.n ?? 'a hundred'} brands.\`, \`\${PLACES.length} capítulos, de hoje até 2005. Só na BR/BAUEN, \${story.facts.find((x) => /brand/i.test(x.k))?.n ?? 'cem'} marcas.\`), rows: listed(PLACES.map(placeRow), 'places') };
   }
   if (any(q, ['lead', 'leadership', 'led', 'manage', 'manager', 'management', 'mentor', 'mentoring', 'teams', 'lider', 'lideranca', 'liderou', 'gestao', 'gerente', 'equipes', 'principal', 'director', 'diretor'])) {
@@ -1665,7 +1680,7 @@ function answer(raw: string, st: AskState): Reply {
       if (X(['the island', 'island', 'nav bar', 'navbar', 'navigation', 'the menu', 'menu', 'a ilha', 'ilha', 'barra de navegacao', 'o menu']) && q.terms.length <= 3) return { say: T('The island is the bar in the middle of the top: Home, Work, Articles, About and this search.', 'A ilha é a barra no meio do topo: Home, Work, Articles, About e esta busca.'), rows: [{ t: 'Work', d: 'The cases and the studies', act: { k: 'work' } }, ARTICLES, CONTACT] };
       if (X(['reset system', 'reset button', 'reset', 'resetar'])) return { say: T('Reset system shows beside Backend only after you have broken something at the back. It puts everything back as it was.', 'O Reset system aparece ao lado do Backend só depois que você quebra alguma coisa no verso. Ele põe tudo de volta como estava.'), rows: [BACK_ROW] };
       if (X(['the reel', 'reel', 'o reel', 'that film', 'the film on the home', 'the video on the home', 'o filme da home', 'o video da home']) && q.terms.length <= 2) return { say: T('The reel is the film at the fold of the home: hard cuts from the cases, each named as it plays.', 'O reel é o filme na dobra da home: cortes secos dos cases, cada um com o nome enquanto passa.'), rows: [ask(T('Three cases to start with', 'Três cases para começar'))] };
-      if (X(['practice', 'the practice']) && q.terms.length <= 1) return { say: T('Practice, on the home: six disciplines, each with what he has done in it and the way to the work.', 'Practice, na home: seis disciplinas, cada uma com o que ele fez nela e o caminho para o trabalho.'), rows: KINDS.slice(0, 5).map((k) => ask(k.label)) };
+      if (X(['practice', 'the practice']) && q.terms.length <= 1) return { say: T('Practice is on his résumé, under Skills: six disciplines, each with what he has done in it.', 'Practice está no currículo dele, em Skills: seis disciplinas, cada uma com o que ele fez nela.'), rows: [RESUME_PAGE, RESUME, ...KINDS.slice(0, 3).map((k) => ask(k.label))] };
       if (X(['dark mode', 'light mode', 'dark theme', 'night mode', 'modo escuro', 'tema escuro', 'modo claro', 'modo noturno'])) return { say: T('No dark mode. The site has three inks: paper, ink and red.', 'Não tem modo escuro. O site tem três tintas: papel, preto e vermelho.'), rows: [BACK_ROW] };
       if (X(['what colors', 'what colours', 'which colors', 'which colours', 'color palette', 'colour palette', 'palette', 'hex codes', 'colors of this site', 'colours of this site', 'que cores', 'quais cores', 'paleta', 'paleta de cores', 'cores do site']) && !kinds.length) return { say: T('The site itself has three inks: paper #f3f2ee, ink #0d0d0c and red #e0281a. No grey, no gradient, one weight of type. The pictures bring their own colours.', 'O site em si tem três tintas: papel #f3f2ee, preto #0d0d0c e vermelho #e0281a. Sem cinza, sem degradê, um peso só de letra. As imagens trazem as cores delas.'), rows: [ask('Show me identity work')] };
       if (X(['what font', 'which font', 'what typeface', 'which typeface', 'font is this', 'typeface is this', 'font name', 'what fonts', 'which fonts', 'que fonte', 'qual fonte', 'qual a fonte', 'qual e a fonte', 'que tipografia', 'qual tipografia', 'qual a tipografia', 'fonte e essa', 'nome da fonte', 'que letra e essa'])) return { say: T('This site is set in two faces, Geist and Geist Mono, in one weight.', 'Este site é composto em duas famílias, Geist e Geist Mono, em um peso só.'), rows: [{ t: 'Type', d: 'His type work', act: { k: 'ask', q: 'Show me type work' } }] };
@@ -1747,7 +1762,7 @@ function cands(): Cand[] {
   for (const id of CASES) out.push({ names: [cases[id].name, ...(ALIAS[id] ?? [])].map(bare), row: (p) => caseRow(id, p), rank: 0 });
   for (const pl of PLACES) if (pl.id !== 'start') out.push({ names: [pl.name, ...pl.alias].map(bare), row: () => placeRow(pl), rank: 1 });
   const pages: Array<[string[], Row]> = [[['work', 'studies', 'projects', 'trabalhos', 'estudos'], { t: 'Work', d: 'The cases and the studies', act: { k: 'work' } }], [['articles', 'writing', 'artigos', 'textos'], ARTICLES], [['contact', 'contato', 'email', 'mentoring', 'talks'], CONTACT],
-    [['experience', 'career', 'cv', 'resume', 'experiencia', 'carreira', 'curriculo'], EXPERIENCE], [['about', 'sobre', 'bio'], { t: 'About', d: 'Who, in a paragraph', act: { k: 'stop', id: 'about' } }], [['backend', 'back end', 'verso', 'hardware'], BACK_ROW]];
+    [['cv', 'resume', 'curriculo', 'curriculum', 'pdf', 'download'], RESUME], [['experience', 'career', 'experiencia', 'carreira'], EXPERIENCE], [['about', 'sobre', 'bio'], { t: 'About', d: 'Who, in a paragraph', act: { k: 'stop', id: 'about' } }], [['backend', 'back end', 'verso', 'hardware'], BACK_ROW]];
   for (const [names, row] of pages) out.push({ names, row: () => row, rank: 1 });
   APPS.forEach((a, g) => { if (!CASES.some((id) => fold(cases[id].name) === fold(a.name))) out.push({ names: [a.name, ...a.alias].map(bare), row: () => ({ t: a.name, d: \`\${cap(a.kind)} · KUROKO 01\`, act: { k: 'flow', g, j: 0 } }), rank: 2 }); });
   for (const id of CASES) for (const x of partsOf(id)) out.push({ names: [bare(x.title)], row: () => partRow(id, x.id), rank: 3 });

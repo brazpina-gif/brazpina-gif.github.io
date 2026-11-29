@@ -1,7 +1,7 @@
 var e=`import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import './styles.css';
-import { site, home, story, cases, experiments, studies, live, notes, tools, work, articles, contact, people, type CaseId, type Media, type Tool, type Live } from './content';
+import { site, home, story, cases, experiments, studies, live, notes, tools, work, articles, contact, people, places, resume, type CaseId, type Media, type Tool, type Live } from './content';
 import { stageHigh } from './uistage';
 import { mountAsk, OPEN } from './askui';
 import type { Act } from './ask';
@@ -42,7 +42,7 @@ const MARK_RATIO: Record<string, number> = { uber: 926.906 / 321.777, ebay: 1000
     of ink each (a height of 1 / √(proportion × how much of its box is ink)), then set by eye. */
 const MARK_OPT: Record<string, number> = { uber: 0.95, ebay: 1.13, microsoft: 0.8, nubank: 1 };
 // (the mark's address is written whole: a url() carried by a custom property is read against the stylesheet that uses
-// it, which in the built site is assets/, and there the marks were not found: seen on the published site, 2026-11-29)
+// it, which in the built site is assets/, and there the marks were not found: seen on the published site, 2026-11-28)
 const markHtml = (m: string) => { const r = MARK_RATIO[m] ?? 3; return \`<span class="ch-mark" aria-hidden="true" style="--mk:url(\${new URL(\`media/marks/\${m}.svg\`, document.baseURI).href});--mr:\${r.toFixed(3)};--mo:\${MARK_OPT[m] ?? 1}"></span>\`; };
 
 const caseOf = (v: string | null | undefined): CaseId | null => (isCase(v) ? v : (v && CASE_IDS.find((c) => cases[c].group === v)) || null);
@@ -258,7 +258,10 @@ const yearOf = (id: CaseId) => cases[id].meta.find(([k]) => k === 'Years')?.[1].
     (its arrow held to the name's last word, never alone at the start of a line). */
 const credited = (t: string) => Object.entries(people).reduce((h, [name, url]) => h.split(esc(name)).join(\`<a href="\${esc(url)}" target="_blank" rel="noopener">\${esc(name)}\\u00a0↗</a>\`), esc(t));
 /** A text of the story: its words as they are, and a name in {{id|Label}} as a button. */
-const richText = (t: string) => esc(t).replace(/\\{\\{([\\w/]+)\\|([^}]+)\\}\\}/g, (_m, id: string, label: string) => \`<button class="trigger" type="button" data-trigger="\${id}">\${label}</button>\`);
+/** A name with a site of its own (content.ts, places) opens it wherever it is printed in words that are not already
+    a way somewhere: an escaped string in, its names as links out. */
+const placed = (html: string) => Object.entries(places).reduce((h, [name, url]) => h.split(esc(name)).join(\`<a href="\${esc(url)}" target="_blank" rel="noopener">\${esc(name)}</a>\`), html);
+const richText = (t: string) => placed(esc(t)).replace(/\\{\\{([\\w/]+)\\|([^}]+)\\}\\}/g, (_m, id: string, label: string) => \`<button class="trigger" type="button" data-trigger="\${id}">\${label}</button>\`);
 
 const shortName = (f: string) => {
   const dot = f.lastIndexOf('.');
@@ -388,8 +391,8 @@ function itemHtml({ kind, sec: run, tile: t, piece: p, media: md, fig }: Item): 
     // made in a square one, what was made in round ones.
     const under = (key: string, open: string, name: string, line: string, where: string | undefined, scope: string[], step = '') =>
       \`<article class="w-text" data-text="\${key}"><div class="wt-in"><h3 class="wt-t">\${open ? \`<button type="button" \${open}>\${esc(name)}</button>\` : \`<span>\${esc(name)}</span>\`}</h3>\${step}\` +
-      (line ? \`<p class="wt-b">\${esc(line)}</p>\` : '') +
-      \`<p class="wt-k">\${where ? \`<span class="w">\${esc(where)}</span>\` : ''}\${scope.map((s) => \`<span>\${esc(s)}</span>\`).join('')}</p></div></article>\`;
+      (line ? \`<p class="wt-b">\${placed(esc(line))}</p>\` : '') +
+      \`<p class="wt-k">\${where ? \`<span class="w">\${placed(esc(where))}</span>\` : ''}\${scope.map((s) => \`<span>\${esc(s)}</span>\`).join('')}</p></div></article>\`;
     if (t) {
       const c = cases[t.of], sec = sectionOf(t);
       // What was made: the project's own words, else the case's. Three labels beside a place, four without one.
@@ -473,7 +476,7 @@ function renderArticles(): string {
 /** Contact: the title; his portrait in black and white, his name and where he is under it; beside it his sentence set
     large, what he is open to, a row to each under a hairline, then the way to write: the address set large, where he
     posts (Braz, 2026-11-27: "a página de contact também está deprimente… quero usar a minha foto… em pb"). */
-/** About, in Contact's place (2026-11-29): the title; his portrait beside a sentence of who; his story a part to a place,
+/** About, in Contact's place (2026-11-28): the title; his portrait beside a sentence of who; his story a part to a place,
     each its name and years in the margin and his words on the body; Experience, the résumé the home kept until then;
     what he is open to and the way to write. */
 function renderContact(): string {
@@ -484,7 +487,7 @@ function renderContact(): string {
   // who and what he does now, then Experience, then how he works (the parts marked \`after\`)
   const parts = contact.parts.map((x, i) => (x.after ? '' : part(x, i))).join(''), partsAfter = contact.parts.map((x, i) => (x.after ? part(x, i) : '')).join('');
   const xp = story.experience;
-  const xrows = story.chapters.map((c) => \`<li class="xp" data-ch="\${c.id}"><p class="xp-w">\${esc(c.years ?? whenOf(c))}</p><h3 class="xp-t" id="ch-\${c.id}">\${esc(c.title)}</h3><p class="xp-r">\${esc(c.role)}</p><p class="xp-x">\${richText(c.text)}</p></li>\`).join('');
+  const xrows = story.chapters.map((c) => \`<li class="xp" data-ch="\${c.id}"><p class="xp-w">\${esc(c.years ?? whenOf(c))}</p><h3 class="xp-t" id="ch-\${c.id}">\${placed(esc(c.title))}</h3><p class="xp-r">\${esc(c.role)}</p><p class="xp-x">\${richText(c.text)}</p></li>\`).join('');
   return \`<div class="view contact" data-view="contact"><div class="pan ct-scroll" tabindex="-1"><div class="c-gallery ct-grid">\` +
     \`<header class="ct-head"><div class="c-title"><h2 class="tt">\${esc(contact.title)}</h2></div></header>\` +
     \`<figure class="ct-pic"><span class="ct-ph"><img src="\${contact.portrait.src}" alt="\${esc(contact.portrait.alt)}" decoding="async" draggable="false"></span>\` +
@@ -494,7 +497,9 @@ function renderContact(): string {
     \`<ol class="xp-rows">\${xrows}</ol></div></section>\` + partsAfter +
     \`<section class="ct-open" aria-labelledby="co-h"><div class="co-in"><h3 class="hn-h" id="co-h"><span class="t">\${esc(contact.label)}</span></h3><ol class="co-list">\${rows}</ol></div></section>\` +
     \`<section class="ct-write" aria-labelledby="cw-h"><div class="cw-in"><h3 class="hn-h" id="cw-h"><span class="t">\${esc(contact.write)}</span></h3>\` +
-    \`<p class="cw-mail"><a class="say" href="mailto:\${site.email}">\${esc(site.email)}</a></p><p class="hw-links">\${links}</p></div></section>\` +
+    \`<p class="cw-mail"><a class="say" href="mailto:\${site.email}">\${esc(site.email)}</a></p><p class="hw-links">\${links}</p>\` +
+    // the résumé, to take away: the last thing on the page (content.ts, resume)
+    \`<p class="cw-cv"><a class="btn" href="\${resume.pdf}" download>\${ball(1)}<span class="cw-w"><span class="l">\${esc(resume.label)}</span><span class="cw-k">\${esc(resume.note)}</span></span></a></p></div></section>\` +
     \`</div></div></div>\`;
 }
 
@@ -528,7 +533,7 @@ function renderHome(): string {
     \`<ol class="hq-cuts" aria-label="Cuts">\${cuts}</ol></div></div></div></section>\`;
   // The second sheet: who, in a paragraph beside three facts; under them the companies, by their own marks and
   // nothing else, in the order they came. A mark goes to its row in Experience.
-  const facts = story.facts.map((f) => \`<div class="hf"><dt class="hf-n">\${esc(f.n)}</dt><dd class="hf-k">\${esc(f.k)}</dd></div>\`).join('');
+  const facts = story.facts.map((f) => \`<div class="hf"><dt class="hf-n">\${esc(f.n)}</dt><dd class="hf-k">\${placed(esc(f.k))}</dd></div>\`).join('');
   const firms = ch.filter((c) => c.mark && c.id !== 'now').reverse();
   const marks = firms.map((c) => \`<li><button type="button" data-jump-ch="\${c.id}" aria-label="\${esc(c.title)}, \${esc(c.role)}, \${esc(whenOf(c))}. To its place in \${esc(story.experience.label)}.">\` +
     \`<span class="hk-box">\${markHtml(c.mark!)}</span></button></li>\`).join('');
@@ -562,36 +567,29 @@ function renderHome(): string {
   const stu = \`<header class="hc-stu"><div class="stu-in"><h2 class="hn-h" id="stu-h"><span class="t">\${esc(ex.label)}</span></h2><div class="stu-line"><p>\${esc(ex.line)}</p>\` +
     \`<p class="stu-go"><a href="\${ex.url}" target="_blank" rel="noopener">\${esc(ex.handle)} ↗</a></p></div></div></header>\`;
   const play = \`<section class="hc-play" aria-labelledby="stu-h"><div class="hy-grid">\${story.play.map((x, i) => \`<div class="hy-f" data-f="\${i}"><span class="t-img hm-v"><video src="\${x.film}" poster="\${x.poster}" muted loop playsinline preload="none" aria-label="\${esc(x.alt)}"></video></span></div>\`).join('')}</div></section>\`;
-  // Practice: what he does, three to a row under hairlines: a discipline's number and name, what he has done in it,
-  // and the way to where it is seen (a case, a piece on Work, or Articles), which the page's own presses open.
-  const nt = story.notes;
-  const ntWay = (to: string) => (to === 'articles' ? 'data-go="articles"' : \`class="trigger" data-trigger="\${to}"\`);
-  const notesHtml = \`<section class="hc-notes" aria-labelledby="nt-h"><div class="nt-in"><header class="nt-head"><h2 class="hn-h" id="nt-h"><span class="t">\${esc(nt.label)}</span></h2><p class="nt-line">\${esc(nt.line)}</p></header><ol class="nt-list">\` +
-    nt.items.map((x, i) => \`<li class="nt"><h3 class="nt-n"><span class="n">\${pad(i + 1)}</span> <span class="nt-k">\${esc(x.k)}</span></h3><p class="nt-q ps">\${esc(x.text)}</p>\` +
-      \`<p class="nt-of"><button type="button" \${ntWay(x.to)}>\${esc(x.see)} →</button></p></li>\`).join('') +
+  // In short, the home's end (story.short): a few facts in the cover's size, each in the middle of the window, its field
+  // over it and the way to where it is seen under it; the last is the way to Work, its ball under it. They stand one
+  // over another on a part that holds still while the sheet runs (layoutHome, fitShort; placeShort).
+  const sh = story.short;
+  const shWay = (to: string, see: string) => \`<button type="button" \${to === 'work' || to === 'articles' ? \`data-go="\${to}"\` : \`class="trigger" data-trigger="\${to}"\`}>\${esc(see)} →</button>\`;
+  const shortHtml = \`<section class="hc-short" aria-label="\${esc(sh.label)}"><div class="sh-pin"><ol class="sh-list">\` +
+    sh.items.map((x, i) => \`<li class="sh"><div class="sh-in"><p class="sh-k"><span class="n">\${pad(i + 1)}</span> \${esc(x.k)}</p><p class="say sh-say">\${sense(x.say)}</p><p class="sh-of">\${shWay(x.to, x.see)}</p></div></li>\`).join('') +
+    \`<li class="sh"><div class="sh-in"><p class="sh-k"><span class="n">\${pad(sh.items.length + 1)}</span> \${esc(sh.end)}</p><button class="sh-more" type="button" data-go="work"><span class="say sh-say">\${sense(story.more)}</span>\${ball(1)}</button></div></li>\` +
     \`</ol></div></section>\`;
   // The route, where it is drawn (site.route).
   const rt = story.route;
   const route = !site.route ? '' : \`<section class="ch" data-ch="route" aria-labelledby="ch-route"><i class="ch-rule" aria-hidden="true"></i><header class="ch-head"><div class="ch-l"><p class="ch-n">MAP</p><p class="ch-w">\${esc(rt.when)}</p><p class="ch-r">\${esc(rt.line)}</p></div></header>\` +
     \`<div class="ch-text"><div class="cht-in"><h2 class="tt" id="ch-route">\${esc(rt.title)}</h2></div></div>\` +
     \`<figure class="ch-route"><svg class="rt" role="group" aria-label="\${esc(rt.title)}: \${esc(rt.stops.map((x) => \`\${x.name}, \${x.from}\`).join('; '))}"></svg><figcaption class="rt-note">\${esc(rt.note)}</figcaption></figure></section>\`;
-  // The foot: the way to all the work, set large (Braz, 2026-11-29: "convite para ver os trabalhos no final da
-  // página"); beside it the way to write and to the rest of him. (Experience is on About since 2026-11-29; the key to
-  // the page is gone: "esse KEY, Open, Press e etc não precisa disso".)
-  // (the foot before 2026-11-29 had a label, a line under the big one, and a column for contact with its own label and
-  // sentence: "meio apertado, muita informação"; now one line set large that is the way to Work, six cases moving, and
-  // one thin line: the address, the links out, the time in Redmond)
-  const endFilms = story.endKeys.map((k) => TILES.find((x) => x.key === k)).filter((t): t is Tile => !!t).map((t) => {
-    const m = t.cover.kind === 'video' ? t.cover : MODELS[t.of]?.figs.find((f) => f.m.kind === 'video')?.m ?? t.cover;
-    return \`<li><button class="he-f hy-f" type="button" data-tile-open="\${t.key}" aria-label="\${esc(cases[t.of].name)}: open the case"><span class="t-img">\${still(m)}</span></button></li>\`;
-  }).join('');
-  const end = \`<footer class="h-end" data-rule><div class="he-in">\` +
-    \`<p class="he-go"><button class="he-more" type="button" data-go="work"><span class="say he-say">\${esc(story.more)}</span>\${ball(1)}</button></p>\` +
-    \`<ul class="he-films" aria-label="More cases">\${endFilms}</ul>\` +
+  // The foot: one thin line on a rule: the address, the links out, the time where he lives. (The way to all the work,
+  // set large, is the last of the statements above since 2026-11-28; the six films under it went: "esse tanto de
+  // informação". Before 2026-11-28 it had a label, a line under the big one and a column for contact: "meio apertado,
+  // muita informação". Experience is on About; the key to the page is gone: "esse KEY, Open, Press e etc não precisa disso".)
+  const end = \`<footer class="h-end"><div class="he-in">\` +
     \`<div class="he-foot"><p class="he-mail"><a href="mailto:\${site.email}">\${esc(site.email)}</a></p><p class="hw-links">\${links}</p>\` +
     \`<p class="he-time">\${esc(story.clock.place)} <time class="he-clock"></time></p></div></div></footer>\`;
 
-  return \`<div class="view home on" data-view="home"><div class="pan h-scroll" data-host="sheet" tabindex="-1"><div class="c-gallery h-grid">\${cover}\${about}\${picks}\${hero}\${stu}\${play}\${notesHtml}\${route}\${end}</div></div></div>\`;
+  return \`<div class="view home on" data-view="home"><div class="pan h-scroll" data-host="sheet" tabindex="-1"><div class="c-gallery h-grid">\${cover}\${about}\${picks}\${hero}\${stu}\${play}\${shortHtml}\${route}\${end}</div></div></div>\`;
 }
 
 /** A sheet: what a piece is. The card, and the line that holds it to what was pressed. */
@@ -677,7 +675,7 @@ const $$ = <T extends HTMLElement>(sel: string, root: ParentNode = app) => Array
 const nav = $('.nav');
 const beSw = $<HTMLButtonElement>('.be', nav);
 /** The bar with the scroll (styles.css, data-big): a step larger at the top and whenever the page comes back up, the
- *  small size going down, the address and Backend only at rest or coming back up (Braz, 2026-11-29). Each sheet opens
+ *  small size going down, the address and Backend only at rest or coming back up (Braz, 2026-11-28). Each sheet opens
  *  at rest. */
 let barY = 0;
 const barRest = (on: boolean) => nav.toggleAttribute('data-big', on);
@@ -796,7 +794,26 @@ const letter = () => (parseFloat(rootStyle.getPropertyValue('--ps-fs')) || G.siz
 const riseOf = (size: number, lh: number) => (lh - (FM.asc + FM.desc) * size) / 2 + (FM.asc - FM.cap) * size;
 
 function setNavHeight(): void {
+  // On a phone the bar is a dock at the foot of the window, as an app's (Braz, 2026-11-28: "no mobile tem que ser quase
+  // um app, a barra de controle vem para a base tipo um app mesmo"): the sheets end over it (styles.css, data-dock),
+  // and --navh is then the room it takes at the foot.
+  const dock = isCompact();
+  body.toggleAttribute('data-dock', dock);
+  nav.toggleAttribute('data-dock', dock);
   rootStyle.setProperty('--navh', \`\${nav.offsetHeight}px\`);
+}
+// The dock stays over the keyboard while it is written in (a phone's keyboard lies over the page's foot, and the dock
+// with it): what the keyboard takes of the window is read from the visual viewport, and the dock lifted by that much.
+{
+  const vv = window.visualViewport;
+  const lift = () => {
+    if (!vv) return;
+    const kb = body.hasAttribute('data-dock') ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
+    rootStyle.setProperty('--kb', \`\${kb < 60 ? 0 : Math.round(kb)}px\`);
+    rootStyle.setProperty('--vvh', \`\${Math.round(vv.height)}px\`);
+  };
+  vv?.addEventListener('resize', lift); vv?.addEventListener('scroll', lift);
+  lift();
 }
 
 /** The route: a box for each place, from its year to the next; inside it a circle for each
@@ -914,7 +931,7 @@ function layoutHome(): void {
   sayIn.removeAttribute('data-stack');
   // On a phone the sentence's longest word stands whole on its line: where it would not ("MULTIDISCIPLINARY", his
   // headline of 2026-11-27), the sentence alone gives up the size it must, on the same leading; a word is never broken.
-  sayP.style.fontSize = '';
+  sayP.style.fontSize = ''; sayP.style.lineHeight = '';
   if (compact) {
     const cs = getComputedStyle(sayP), pen = document.createElement('canvas').getContext('2d')!, fs = parseFloat(cs.fontSize);
     pen.font = \`\${cs.fontWeight} \${cs.fontSize} \${cs.fontFamily}\`;
@@ -927,7 +944,7 @@ function layoutHome(): void {
   let sayR = block(say, 1, compact ? 1 : 2, cols, sayIn);
   // A tablet upright: where the sentence, a column in and a line under the bar, would push the reel off the first
   // screen, it stands from the margin instead, and keeps under the bar only the paper its own rows have to spare
-  // (found at 820 × 1180 and 834 × 1194, 2026-11-29).
+  // (found at 820 × 1180 and 834 × 1194, 2026-11-28).
   if (!compact && sayR + 3 > G.rows - 1) {
     say.setAttribute('data-flush', '');
     sayR = block(say, 1, 1, cols, sayIn);
@@ -972,6 +989,16 @@ function layoutHome(): void {
   if (compact && r0 - 1 + fr > G.rows) {
     const foot = parseFloat(getComputedStyle(homePan).paddingBottom) || 0;
     const at = Math.ceil(G.rows + 1 - (ws / REEL_A + 2 * G.g - foot + 1) / G.ru);
+    // A short phone (375 × 667, 360 × 640): where the sentence at its size leaves the film no room on the first screen,
+    // the sentence gives up the size it must, its leading with it, never under two thirds of its own (the film in
+    // sight on the first screen was open since 2026-11-27; the dock at the foot, 2026-11-28, took sixteen pixels more).
+    if (at - askR <= sayR && !say.hasAttribute('data-read')) {
+      const cs = getComputedStyle(sayP), fs0 = parseFloat(cs.fontSize), lh0 = parseFloat(cs.lineHeight) || fs0;
+      for (let k = 0.95; k >= 0.66 && at - askR <= sayR; k -= 0.05) {
+        sayP.style.fontSize = \`\${(fs0 * k).toFixed(2)}px\`; sayP.style.lineHeight = \`\${(lh0 * k).toFixed(2)}px\`;
+        sayR = block(say, 1, 1, cols, sayIn);
+      }
+    }
     if (at - askR > sayR) { a0 = at - askR; askR = block(askEl, a0, ac, cols, $('.ak-top', askEl)); r0 = a0 + askR; }
   }
   ansEl.style.display = ansIn.childElementCount ? '' : 'none';
@@ -1044,10 +1071,10 @@ function layoutHome(): void {
     row += block(su, row, 1, cols, $('.stu-in', su));
     row += block(pl, row, 1, cols, $('.hy-grid', pl)) + 1;
   }
-  // Practice: one block, the disciplines three to a row on a desk, one on a phone.
-  const nts = $('.hc-notes', homeGrid);
-  chRow.notes = row;
-  row += block(nts, row, 1, cols, $('.nt-in', nts)) + 1;
+  // In short: the statements, on a part that stands while the sheet runs (fitShort); the foot right under it.
+  chRow.short = row;
+  const shortRows = fitShort(row, cols);
+  row += shortRows;
 
   // The route, where it is drawn: its rule in the row of paper above, its labels and its name, then the drawing.
   if (site.route) {
@@ -1069,6 +1096,7 @@ function layoutHome(): void {
   }
   chRow.contact = row;
 
+  if (site.route) chRow.contact = row; else chRow.contact = row - Math.min(shortRows, G.rows) + 1; // the last statement and the foot under it
   const end = $('.h-end', homeGrid);
   row += block(end, row, 1, cols, $('.he-in', end));
   homeRows = Math.max(row - 1, G.rows);
@@ -1282,19 +1310,29 @@ function layoutContact(): void {
     return inner.getBoundingClientRect().height;
   };
   // the portrait, whole, in its own proportion
-  const capH = lh * 1.5, pc = compact ? cols : 4, room = compact ? Infinity : (G.rows - 1) * ru - g - capH;
-  const ph = Math.min((pc * cu - g) / contact.portrait.a, room), pw = ph * contact.portrait.a;
-  Object.assign($('.ct-ph', pic).style, { width: \`\${pw.toFixed(2)}px\`, height: \`\${ph.toFixed(2)}px\` });
-  $('.ct-cap', pic).style.width = \`\${pw.toFixed(2)}px\`;
-  at(pic, ru, ph + capH, 1, pc);
+  const capH = lh * 1.5, room = compact ? Infinity : (G.rows - 1) * ru - g - capH;
+  let ph = 0;
+  const setPic = (pc: number) => {
+    ph = Math.min((pc * cu - g) / contact.portrait.a, room);
+    const pw = ph * contact.portrait.a;
+    Object.assign($('.ct-ph', pic).style, { width: \`\${pw.toFixed(2)}px\`, height: \`\${ph.toFixed(2)}px\` });
+    $('.ct-cap', pic).style.width = \`\${pw.toFixed(2)}px\`;
+    at(pic, ru, ph + capH, 1, pc);
+  };
+  setPic(compact ? cols : 4);
   // who, beside it (under it on a phone)
   const c0 = compact ? 1 : 6;
   let y = compact ? ru + ph + capH + 2 * lh : ru;
-  const sh = high(say, c0, cols, $('.cs-in', say));
-  at(say, y, sh, c0, cols);
+  let sh = high(say, c0, cols, $('.cs-in', say));
+  // A tablet upright: where the sentence beside the portrait would run far past its foot (a narrow column, a great
+  // many short lines), the portrait stands on half the sheet and the sentence under it, across the sheet (found at
+  // 820 × 1180, 2026-11-28).
+  const under = !compact && sh > (ph + capH) * 1.25;
+  if (under) { setPic(6); y = ru + ph + capH + 2 * lh; sh = high(say, 1, cols, $('.cs-in', say)); at(say, y, sh, 1, cols); }
+  else at(say, y, sh, c0, cols);
   // his story, a part to a place: its name and years in the margin, his words on the body, on a measure that reads
   // (six columns of the twelve), each part under the last
-  y = compact ? y + sh + 3 * lh : Math.max(ru + ph + capH, y + sh) + 3 * lh;
+  y = compact || under ? y + sh + 3 * lh : Math.max(ru + ph + capH, y + sh) + 3 * lh;
   const t0 = compact ? 1 : 6, t1 = compact ? cols : 11;
   const setParts = (sel: string) => {
     for (const part of $$<HTMLElement>(sel, contactGrid)) {
@@ -1656,13 +1694,15 @@ function layoutArticle(): void {
       h = placeArtSet(el, hMax);
       ruleAcross(el, 1, cols);
     } else if (el.classList.contains('ap-fig')) {
-      const a = Number(el.dataset.a), ow = Number(el.dataset.ow), capped = !!el.querySelector('.ap-cap'), room = cover ? sheetH : hMax;
+      const a = Number(el.dataset.a), ow = Number(el.dataset.ow), capped = !!el.querySelector('.ap-cap'), room = hMax;
       // out to the window's edges: a wide picture whose pixels hold the window's width and whose height the sheet holds
       const bleed = false; // within the page's margins, always (2026-11-28)
-      // else the cover across the sheet; a wide picture with the pixels for it from the text's edge to the margin; any
-      // other on the measure
-      [ca, cb] = compact || bleed || cover ? [1, cols] : a >= 1.2 && ow >= 1000 ? [c0, cols] : [c0, c1];
-      h = placeArtFig(el, ca, cb, room, { bleed, side: !compact && ca > 1 });
+      // else the cover in the middle of the sheet, on its six middle columns, its left edge the text's (Braz, 2026-11-28:
+      // "quando abre o arquivo, a capa não precisa ficar gigante, a estrela é o texto, a capa fica lá, centralizada, mas
+      // não ocupando todas as grids"; until then it took the twelve columns and the sheet's height); a wide picture with
+      // the pixels for it from the text's edge to the margin; any other on the measure
+      [ca, cb] = compact || bleed ? [1, cols] : cover ? [4, 9] : a >= 1.2 && ow >= 1000 ? [c0, cols] : [c0, c1];
+      h = placeArtFig(el, ca, cb, room, { bleed, side: !compact && ca > 1 && !cover });
     } else {
       const inner = el.querySelector<HTMLElement>(':scope > .ah-in, :scope > .ap-in, :scope > .q-in')!;
       const tx = el.querySelector<HTMLElement>(':scope > .ap-in > .ap-tx');
@@ -2013,7 +2053,7 @@ function layoutCase(id: CaseId): void {
         if (m.stage) return { kind: 'wide', a: 2, h: stageHigh(m, 12 * cu - g, g, G.H, 3 * cu - g) };
         if (m.kind === 'diagram' && isWire(m.diagram)) return { kind: 'wide', a: 2, h: m.da ? clamp((12 * cu - g) / m.da, 3 * ru - g, G.H) : Math.min(G.rows, m.span?.[1] ?? G.rows) * ru - g };
         // a graph apart from its wide screens: the graph across the sheet, the screen under it on the body (flow.ts)
-        if (m.kind === 'diagram' && isUnder(m.diagram)) return { kind: 'wide', a: 2, h: underOf(cu, ru, g, lh).h };
+        if (m.kind === 'diagram' && isUnder(m.diagram)) return { kind: 'wide', a: 2, h: underOf(cu, ru, g, lh, G.H).h };
         // a graph takes the whole sheet, so its boxes and the screen beside them have room
         if (m.kind === 'diagram' && isGraph(m.diagram) && !m.da) return { kind: 'wide', a: 2, h: Math.min(G.rows - 1, m.span?.[1] ?? G.rows - 1) * ru - g };
         // a drawing asked to cross the window takes the whole sheet and the window's height (the Beacon's, 2026-11-28)
@@ -2268,9 +2308,18 @@ function fitThumbs(v: View): void {
   }
 }
 
+/** What the screen keeps clear at its left and right (a notch, a rounded corner): the larger of the two, in pixels. */
+const safeProbe = document.createElement('i');
+safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)';
+document.body.append(safeProbe);
+function safeSides(): number { const cs = getComputedStyle(safeProbe); return Math.max(parseFloat(cs.paddingLeft) || 0, parseFloat(cs.paddingRight) || 0); }
 /** Build the grid from the sheet and lay out the sheet that is open. The others wait until they are opened. */
 function relayout(): void {
   if (body.hasAttribute('data-full')) return;
+  // a phone lying down with a notch: the page's margin is at least what the screen keeps clear at its sides (the page
+  // runs to the glass's edges, viewport-fit=cover; the dock stands on the same margin)
+  const side = isCompact() ? safeSides() : 0;
+  if (side > 16) rootStyle.setProperty('--m', \`\${Math.ceil(side)}px\`); else rootStyle.removeProperty('--m');
   margin = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m')) || 16;
   const W = stage.clientWidth - 2 * margin, Hmax = stage.clientHeight - 2 * margin;
   if (W < 40 || Hmax < 40) return;
@@ -2944,6 +2993,51 @@ function homeScroll(force = false): void {
   placeReel(reelGeo.travel ? clamp(st / reelGeo.travel, 0, 1) : 0);
   placePicks(st, force);
   placeHero(st);
+  placeShort(st, force);
+}
+// ── In short ──────────────────────────────────────────────────────────────────
+// The home's end: a few facts set large, each in the middle of the window. The part they stand on holds still while the
+// sheet runs under it, and the sheet's way is geared to them: each comes up from the foot of the window, rests in the
+// middle while the hand goes on, and leaves at the top as the next comes. Only their places change. Where nothing
+// moves, or a window is too low for one of them, they stand one under another, a part of a sheet each.
+const SHORT_REST = 0.86; // how long the sheet lingers on a statement: 0 runs evenly, 1 would stop on every one
+const shortEls = $$('.hc-short .sh', homeGrid);
+let shortGeo = { moves: false, top: 0, travel: 1, d: 0, f: NaN };
+const shortY: number[] = [];
+function fitShort(row: number, cols: number): number {
+  const sec = $('.hc-short', homeGrid), pin = $('.sh-pin', sec), n = shortEls.length, sheetH = G.rows * G.ru - G.g;
+  shortEls.forEach((el) => { el.style.transform = ''; });
+  shortY.length = 0;
+  sec.removeAttribute('data-still'); pin.style.height = \`\${sheetH}px\`;
+  sec.style.gridArea = \`\${row} / 1 / span \${G.rows} / \${cols + 1}\`;
+  const tall = Math.max(...shortEls.map((el) => $('.sh-in', el).getBoundingClientRect().height));
+  const moves = !isReduced() && tall <= sheetH - 2 * G.lh;
+  if (!moves) {
+    sec.setAttribute('data-still', ''); pin.style.height = '';
+    sec.style.gridArea = \`\${row} / 1 / span 1 / \${cols + 1}\`;
+    const rows = rowsFor(pin);
+    sec.style.gridArea = \`\${row} / 1 / span \${rows} / \${cols + 1}\`;
+    shortGeo = { moves, top: 0, travel: 1, d: 0, f: NaN };
+    return rows;
+  }
+  const step = Math.max(3, Math.round((0.62 * sheetH) / G.ru)), rows = G.rows + (n - 1) * step;
+  sec.style.gridArea = \`\${row} / 1 / span \${rows} / \${cols + 1}\`;
+  shortGeo = { moves, top: (row - 1) * G.ru, travel: (n - 1) * step * G.ru, d: sheetH + G.g, f: NaN };
+  return rows;
+}
+function placeShort(st: number, force = false): void {
+  const g = shortGeo, n = shortEls.length;
+  if (!g.moves) return;
+  const lin = clamp((st - g.top) / g.travel, 0, 1) * (n - 1);
+  const f = Math.round((lin - (SHORT_REST * Math.sin(2 * Math.PI * lin)) / (2 * Math.PI)) * 4000) / 4000;
+  if (!force && f === g.f) return;
+  g.f = f;
+  shortEls.forEach((el, i) => {
+    const y = Math.round(clamp(i - f, -1, 1) * g.d * 10) / 10;
+    if (shortY[i] === y) return;
+    shortY[i] = y;
+    el.style.transform = y ? \`translate3d(0, \${y}px, 0)\` : '';
+  });
 }
 /** The second cover (story.hero): from the moment its top comes into the window until it reaches the top of the sheet,
     its film grows from three fifths of its size to the whole of it, about its top's middle, and its words come under it
@@ -3245,9 +3339,9 @@ function openSpec(sp: Spec, host: HTMLElement, at?: Pt, from: HTMLElement = host
   $('.sp-n', specEl).textContent = sp.n;
   $('.sp-k', specEl).textContent = sp.kind.toUpperCase();
   $('.sp-t', specEl).textContent = sp.title;
-  $('.sp-rows', specEl).innerHTML = sp.rows.map(([k, v]) => \`<div><dt>\${esc(k)}</dt><dd>\${esc(v)}</dd></div>\`).join('');
+  $('.sp-rows', specEl).innerHTML = sp.rows.map(([k, v]) => \`<div><dt>\${esc(k)}</dt><dd>\${placed(esc(v))}</dd></div>\`).join('');
   const txt = $('.sp-text', specEl);
-  txt.textContent = sp.text ?? '';
+  txt.innerHTML = placed(esc(sp.text ?? ''));
   txt.hidden = !sp.text;
   const acts = $('.sp-acts', specEl);
   acts.innerHTML = sp.run ? \`<button type="button" data-run="\${sp.run.id}">Run live</button><a href="\${sp.run.path}" target="_blank" rel="noopener">Open in a new tab ↗</a>\`
@@ -3350,7 +3444,7 @@ const isleForm = $('.ak-form', askEl);
 $('.isle-fi', isle).append(isleForm);
 isleOut.append($('.ak-pan', askEl));
 for (const ev of ['pointerdown', 'input'] as const) isleForm.addEventListener(ev, () => isleForm.setAttribute('data-armed', ''));
-const AFTER_COVER = '.hc-reel, .hc-mast, .hc-lead, .hc-facts, .hc-marks, .hc-work, .hc-quote, .hc-notes, .hc-xp, .ch-head, .ch-text, .ch-route, .h-end';
+const AFTER_COVER = '.hc-reel, .hc-mast, .hc-lead, .hc-facts, .hc-marks, .hc-work, .hc-quote, .hc-short, .hc-xp, .ch-head, .ch-text, .ch-route, .h-end';
 /** Ask on the cover: the answer takes room under the line, and what stands under the cover moves down to give it: the
     sheet laid out again, everything after the cover drawn from where it stood to where it stands now. Then the sheet
     glides down as far as the answer needs to be read whole, never so far that its question leaves the window. */
@@ -3449,7 +3543,7 @@ function markLoc(cut = false): void {
   } else { isleOn.style.clipPath = \`inset(0 50% 0 50% round \${q})\`; onL = null; }
   if (cut) requestAnimationFrame(() => requestAnimationFrame(() => isle.removeAttribute('data-cut')));
 }
-/** The island as rubber (Braz, 2026-11-29: "o ideal é que a própria barra interativa agisse como uma borracha… no
+/** The island as rubber (Braz, 2026-11-28: "o ideal é que a própria barra interativa agisse como uma borracha… no
     bounce de um lado como do outro, ela dá uma leve aumentada de tamanho na hora que o box de seletor chega"): when the
     paper cut runs to an end of the island and its spring carries it past, the island's ground gives way on that side,
     as far as the cut goes past and a little more, on the spring's own points, and comes back with it. The cut never
@@ -3501,6 +3595,21 @@ const navName = $('.name', nav);
 /** The island closed, as wide as what it holds; open, as wide as the field it gains allows: on its own line beside
     the index where that holds the field's least width (the address giving way where it must), else under it. */
 function sizeIsle(): void {
+  // The dock (a phone): the island across the window's foot, as wide as the window leaves it beside Backend's sign,
+  // its things spread; the search on a line of its own over the index. Nothing to measure but whether its words fit.
+  if (nav.hasAttribute('data-dock')) {
+    isle.removeAttribute('data-measure'); isle.removeAttribute('data-tight');
+    isle.style.setProperty('--isle-dx', '0px');
+    isle.style.removeProperty('--w0'); isle.style.removeProperty('--w1');
+    nav.setAttribute('data-bedot', ''); nav.style.setProperty('--bar-k', '1');
+    nav.setAttribute('data-noname', ''); nav.setAttribute('data-noname-open', '');
+    isle.dataset.mode = 'stack';
+    // (its things' own widths and gutters: their reach, a little wider than they are, is not counted)
+    const its = Array.from(isleGo.children) as HTMLElement[], need = its.reduce((a, e) => a + e.offsetWidth, 0) + 6 * (its.length - 1);
+    if (need > isleGo.clientWidth + 0.5) isle.setAttribute('data-tight', '');
+    if (!rsBtn.hidden) rsBtn.setAttribute('data-under', '');
+    return;
+  }
   const W = nav.clientWidth, m = margin, air = 2 * G.g;
   isle.setAttribute('data-measure', '');
   // its words closer on a window too narrow for them as they stand (the smallest phones)
@@ -3510,7 +3619,7 @@ function sizeIsle(): void {
   // Backend stands beside it at least as its dot, a button as tall as the island's (30): where the island leaves no
   // room for that, its words closer
   if (!isle.hasAttribute('data-tight') && isle.offsetWidth / 2 + air + 30 > W / 2 - m) isle.setAttribute('data-tight', '');
-  // (Backend is a button of its own since 2026-11-29, as wide as its word: on a phone the island makes room for it)
+  // (Backend is a button of its own since 2026-11-28, as wide as its word: on a phone the island makes room for it)
   const w0 = Math.ceil(isle.offsetWidth);
   isle.removeAttribute('data-measure');
   // where even then Backend's dot would touch it, the island stands that much left of the middle (a phone)
@@ -3532,7 +3641,7 @@ function sizeIsle(): void {
   const side = named ? Math.max(navName.offsetWidth, beSw.offsetWidth) : beSw.offsetWidth;
   const bk = Math.max(1, Math.min(ratio, (W / 2 - m - air) / (w0 / 2 + side)));
   nav.style.setProperty('--bar-k', bk.toFixed(3));
-  // searching, the island keeps the size it stands at (Braz, 2026-11-29: "se estou no modo grande, ela tem que se manter
+  // searching, the island keeps the size it stands at (Braz, 2026-11-28: "se estou no modo grande, ela tem que se manter
   // grande"): its widths in its own pixels, the window's room divided by its size
   const kk = nav.hasAttribute('data-big') ? bk : 1, roomK = room / kk, clearK = clear / kk;
   let mode = 'line', w1 = roomK, namedOpen = false;
@@ -4365,6 +4474,30 @@ async function signal(f: Fade, out: boolean): Promise<void> {
  *  expItem: Object.keys(cases)), Work's on Work; anywhere else its top. (Braz, 2026-11-27: "se eu clicar no modo back
  *  end dentro do case, a pagina de back end tem q ser automaticamente carregada no mesmo case".) */
 const versoAt = (): string | undefined => (isCase(view) ? \`x\${CASE_IDS.indexOf(view)}\` : view === 'work' ? 'work' : undefined);
+// ── The back made ready before it is asked for (Braz, 2026-11-28: "otimizar o modo backend sem retirar nenhum feature…
+//    dar a ilusão de que é super smooth"): its code fetched, and its board laid aside in a worker (verso.ts, prepare),
+//    once the site has rested a while on a desk, or as soon as the pointer or a finger nears Backend. A press then
+//    finds both made. Not where the reader saves data.
+let versoWarm: Promise<typeof import('./verso')> | null = null;
+function warmVerso(): Promise<typeof import('./verso')> | null {
+  if (versoWarm) return versoWarm;
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return null;
+  const w = import('./verso');
+  versoWarm = w;
+  w.then((m) => { m.prepare(isReduced()); if (!isReduced()) void import('./versosolid').catch(() => undefined); }, () => { if (versoWarm === w) versoWarm = null; });
+  return w;
+}
+for (const ev of ['pointerenter', 'focus', 'touchstart'] as const) beSw.addEventListener(ev, () => { warmVerso(); }, { passive: true });
+// (a phone too, since 2026-11-28, a little later and never on a slow line: until then a tap there found nothing made, and
+// the whole of it was fetched and laid under the failing picture: "super travado")
+const FINE_POINTER = matchMedia('(hover: hover) and (pointer: fine)').matches;
+setTimeout(() => {
+  if (document.visibilityState !== 'visible') return;
+  const net = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection?.effectiveType;
+  if (!FINE_POINTER && net && /2g|3g/.test(net)) return;
+  const ric = (window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (ric) ric(() => { warmVerso(); }, { timeout: 4000 }); else warmVerso();
+}, FINE_POINTER ? 3500 : 6000);
 async function turnVerso(after?: () => void, from: HTMLElement = beSw): Promise<void> {
   if (versoBusy) return;
   versoBusy = true;
@@ -4386,6 +4519,8 @@ async function turnVerso(after?: () => void, from: HTMLElement = beSw): Promise<
         await signal(f, false);
       } else { body.removeAttribute('data-vs'); app.style.visibility = ''; }
       await v.close();
+      // (its board laid aside again, for the next time)
+      setTimeout(() => { void warmVerso()?.then((m) => m.prepare(isReduced())); }, 800);
       scanRead(changed);
       void syncReset();
       after?.();
@@ -4401,7 +4536,10 @@ async function turnVerso(after?: () => void, from: HTMLElement = beSw): Promise<
         for (let i = 0; !built; i++) { const torn = Math.random() < 0.45; pictureAt(true, torn && Math.random() < 0.4 ? tears(1 + Math.floor(Math.random() * 3)) : '', torn ? (Math.random() < 0.5 ? -1 : 1) * (1 + Math.random() * 2) : 0, torn ? 1 : 0); await frame(); await hold(40 + Math.random() * 80); }
       })();
       if (!reduced) await new Promise<void>((res) => requestAnimationFrame(() => requestAnimationFrame(() => res())));
-      const { openVerso } = await import('./verso');
+      const vm = await (warmVerso() ?? import('./verso'));
+      // (its board, laid aside in a worker: waited for while the picture fails, never long: the panel then lays its own)
+      if (!reduced) await vm.prepared(reduced, 700);
+      const { openVerso } = vm;
       versoOn = openVerso({
         act: (a) => { void turnVerso(() => askAct(a)); },
         back: () => { void turnVerso(); },
@@ -4413,12 +4551,22 @@ async function turnVerso(after?: () => void, from: HTMLElement = beSw): Promise<
       const v = versoOn;
       for (const c of behind()) c.inert = true;
       if (!reduced) {
-        const [f] = await Promise.all([prepareFade(), Promise.race([v.ready, new Promise((res) => setTimeout(res, 1500))])]);
+        const t1 = performance.now(), wait = (ms: number) => new Promise<void>((res) => setTimeout(res, Math.max(0, ms)));
+        // (a phone builds four or five times slower: the picture fails up to a second and a half longer there, so that
+        // what the back opens on, and the two screens after it, stand before it shows)
+        const slow = !FINE_POINTER;
+        const [f] = await Promise.all([prepareFade(), Promise.race([v.ready, wait(slow ? 4000 : 2600)])]);
+        // The picture fails a little longer while the two screens after the first are built under it (Braz, 2026-11-28:
+        // "uma ideia seria demorar mais um segundo no glitch para carregar mais coisa"): 900 ms more at most, and never
+        // past three seconds in all. Then nothing is built while it goes out, so every frame of that is whole.
+        await Promise.race([v.more, wait(Math.min(slow ? 1500 : 900, (slow ? 4600 : 3000) - (performance.now() - t1)))]);
+        v.pace('rest');
         built = true; await failing;
         await signal(f, true);
       }
       app.style.visibility = 'hidden';
       body.setAttribute('data-vs', '');
+      v.pace('idle'); // shown: the rest in the moments the frames spare
       // asleep, now that the hardware stands where it was
       if (versoOn) sleep();
     }
@@ -4604,7 +4752,7 @@ dev.__check = () => {
   const sheet = G.H + G.g + 1; // the rows a sheet shows at its top, and the gutter under them: a scroller is taller, by its margins
   if (!body.hasAttribute('data-full') && liveEl.hidden) {
     if (view === 'home') {
-      standing([...$$('.hc-say, .hc-ask, .hc-ans, .hc-reel, .hc-mast, .hc-lead, .hc-facts, .hc-marks, .hc-work, .hc-quote, .hc-notes, .hc-xp, .ch-head, .ch-text, .ch-route, .h-end', homeGrid)].filter(laidOut), homeGrid.getBoundingClientRect(), 'home');
+      standing([...$$('.hc-say, .hc-ask, .hc-ans, .hc-reel, .hc-mast, .hc-lead, .hc-facts, .hc-marks, .hc-work, .hc-quote, .hc-short, .hc-xp, .ch-head, .ch-text, .ch-route, .h-end', homeGrid)].filter(laidOut), homeGrid.getBoundingClientRect(), 'home');
       // The route, where it is drawn: every label inside the drawing, the circles drawn.
       if (site.route) {
         const rt = $('.rt', homeGrid), rb = rt.getBoundingClientRect();
@@ -4620,7 +4768,11 @@ dev.__check = () => {
       $$('.ch-text', homeGrid).forEach((el) => fits(el, $('.cht-in', el), \`the text of \${el.closest<HTMLElement>('.ch')?.dataset.ch}\`));
       $$('.ch-head', homeGrid).forEach((el) => fits(el, $('.ch-l', el), \`the labels of \${el.closest<HTMLElement>('.ch')?.dataset.ch}\`));
       $$('.hc-quote', homeGrid).forEach((el) => fits(el, $('.q-in', el), 'a sentence in capitals'));
-      fits($('.hc-notes', homeGrid), $('.nt-in', homeGrid), 'Notes');
+      // The statements: every one inside the columns and, where they stand on a still part, inside its height.
+      { const pin = $('.sh-pin', homeGrid).getBoundingClientRect();
+        $$('.hc-short .sh-in', homeGrid).forEach((el, i) => { const r = el.getBoundingClientRect();
+          if (r.width > pin.width + 1 || $$('.sh-say .u', el).some((u) => u.getBoundingClientRect().width > pin.width + 1)) issues.push(\`home: statement \${i + 1} is wider than the columns\`);
+          if (shortGeo.moves && r.height > pin.height + 1) issues.push(\`home: statement \${i + 1} is taller than the sheet\`); }); }
 
       fits($('.hc-say', homeGrid), $('.hy-in', homeGrid), 'the sentence on the cover');
       $$('.hy-in .say', homeGrid).forEach((el) => { if (el.scrollWidth > el.clientWidth + 1) issues.push('home: the sentence on the cover runs out of its columns'); });
@@ -4628,7 +4780,7 @@ dev.__check = () => {
       fits($('.hc-lead', homeGrid), $('.hl-in', homeGrid), 'the paragraph on who');
       fits($('.hc-facts', homeGrid), $('.hf-in', homeGrid), 'the facts');
       fits($('.hc-marks', homeGrid), $('.hk-in', homeGrid), 'the marks of the companies');
-      // the second cover's words under its film, inside its rows; the experiments whole (2026-11-29)
+      // the second cover's words under its film, inside its rows; the experiments whole (2026-11-28)
       if (story.hero) { const hero = $('.hc-hero', homeGrid), cap = $('.hhc-in', hero), film = $('.hh-film', hero);
         if (cap.getBoundingClientRect().bottom > hero.getBoundingClientRect().bottom + 1) issues.push('home: the second cover’s words leave its rows');
         if (film.offsetLeft < -0.5 || film.offsetLeft + film.offsetWidth > hero.clientWidth + 0.5) issues.push('home: the second cover’s film leaves the columns'); }
@@ -4781,7 +4933,7 @@ dev.__check = () => {
       const pan = pans.contact;
       standing($$('.ct-head, .ct-pic, .ct-say, .ab-h, .ab-t, .ct-xp, .ct-open, .ct-write', contactGrid).filter(laidOut), contactGrid.getBoundingClientRect(), 'contact');
       // his story, a part to a place, every part's words inside their place; Experience, every place a row, no word out
-      // of its column (on About since 2026-11-29)
+      // of its column (on About since 2026-11-28)
       $$('.ab-p', contactGrid).forEach((p) => {
         for (const [el, inner] of [['.ab-h', '.abh-in'], ['.ab-t', '.abt-in']]) {
           const over = $(inner, p).getBoundingClientRect().bottom - $(el, p).getBoundingClientRect().bottom - G.g;
@@ -4814,7 +4966,7 @@ dev.__check = () => {
         if (!p.classList.contains('fig') || p.classList.contains('run')) continue;
         // a graph apart from its wide screen is two things one under the other: each of them within the sheet
         const under = p.querySelector<HTMLElement>(':scope > .plate[data-under]');
-        if (under) { const u = underOf(G.cu, G.ru, G.g, G.lh); if (u.gh > sheet + 1 || u.h - u.top + 1.6 * G.lh > sheet + 1) issues.push(\`\${view}: \${nameOf(p)}, its graph or its screen, is taller than the sheet\`); continue; }
+        if (under) { const u = underOf(G.cu, G.ru, G.g, G.lh, G.H); if (u.gh > sheet + 1 || u.h - u.top + 1.6 * G.lh > sheet + 1) issues.push(\`\${view}: \${nameOf(p)}, its graph or its screen, is taller than the sheet\`); continue; }
         if (p.getBoundingClientRect().height > sheet + 1) issues.push(\`\${view}: \${nameOf(p)} is taller than the sheet\`);
       }
       // A run's frame stands inside its figure, the height of the sheet; its pictures are whole.

@@ -140,6 +140,11 @@ export interface Tool {
 export const people: Record<string, string> = {
   'Pedro Leitin': 'https://leit.in/',
 };
+/** Names that open their own site wherever the page prints them in running words, a label or a row's head (Braz,
+    2026-11-28: "toda vez que aparecer o nome brbauen, deixar lincado para o site da brbauen. brbauen.com"). */
+export const places: Record<string, string> = {
+  'BR/BAUEN': 'https://brbauen.com/',
+};
 
 export const site = {
   name: 'Braz De Pina',
@@ -174,7 +179,7 @@ export const site = {
 export const home = {
   title: 'Story',
   line: 'From now back to the start',
-  // (the key to the page at its foot went on 2026-11-29: Braz, "esse KEY, Open, Press e etc não precisa disso")
+  // (the key to the page at its foot went on 2026-11-28: Braz, "esse KEY, Open, Press e etc não precisa disso")
 };
 
 // The story. The home reads like a magazine: a cover, who, the selected work, then
@@ -227,12 +232,33 @@ export const story = {
   // brazdepina.com, the Medium story of 2020, Microsoft Design's profile of 2025, his account of 2026-11-23.
   experience: { label: 'Experience', line: 'Where I’ve worked, newest first.' },
   outro: 'Contact',
-  // The foot of the home: the way to all the work (Braz, 2026-11-29: "convite para ver os trabalhos no final da página")
+  // The home's end (Braz, 2026-11-28, of Practice's six cells over a foot with six films: "a parte final da home ainda
+  // está triste de ruim, esse tanto de informação… queria poucas frases de impacto type grande centralizada alinhada ao
+  // scroll"): four facts set in the cover's size, in the middle of the window, one at a time as the sheet runs; over
+  // each its field, under it the way to where it is seen; the fifth is the way to Work. Every one is a fact the site
+  // prints elsewhere (Experience: "I worked on the 2018 rebrand with Wolff Olins", "was on the core team for the Copilot
+  // icon", "In my first ten months back I built more than forty prototypes with AI"; Practice: "Yanko Design has
+  // written about eleven of them": the eleven studies on Work that carry a Yanko Design source, counted 2026-11-28;
+  // it read "ten" until then, the count of docs/research/braz-2026-11-27.md §B2, whose list is another ten),
+  // never a sentence about design at large (2026-11-28: "frases muito óbvias").
+  // \`|\` a lesser break, as on the cover.
+  short: {
+    label: 'In short',
+    items: [
+      { k: 'Brand', say: 'Uber’s 2018 rebrand, | with Wolff Olins.', to: 'uber/rebrand', see: 'Uber Rebrand' },
+      { k: 'Product', say: 'The Copilot icon, | on its core design team.', to: 'p/copilot', see: 'Copilot' },
+      { k: 'AI', say: 'More than forty prototypes, | built with AI in ten months.', to: 'deck', see: 'Monetization Deck' },
+      { k: '3D', say: 'Eleven objects Yanko Design | has written about.', to: 'work', see: 'On Work' },
+    ] as Array<{ k: string; say: string; to: string; see: string }>,
+    end: 'Work',
+  },
+  // The foot of the home: the way to all the work (Braz, 2026-11-28: "convite para ver os trabalhos no final da página")
   more: 'There is more on Work.',
-  // (Braz, 2026-11-29, of the foot as it was: "meio apertado, muita informação, falta algo mais dinâmico, mais limpo":
-  // the label, the line under it, the contact's column and its sentence went; what stays is one line, six cases moving,
-  // and the address with the time where he lives.) Six cases the home does not show otherwise, each the way to its case:
-  endKeys: ['a79', 'uber/money', 'tools/kodo7', 'deck', 'tools/3tonic', 'tools/gryd8'],
+  // (Braz, 2026-11-28, of the foot as it was: "meio apertado, muita informação, falta algo mais dinâmico, mais limpo":
+  // the label, the line under it, the contact's column and its sentence went. Six cases moving stood under the line
+  // until 2026-11-28, 'a79', 'uber/money', 'tools/kodo7', 'deck', 'tools/3tonic', 'tools/gryd8', and went with
+  // Practice: "esse tanto de informação". The line is now the last of the statements (short), and the foot one thin
+  // line: the address, the links out, the time where he lives.)
   clock: { place: 'Redmond', zone: 'America/Los_Angeles' }, // he lives in Redmond (About)
   aboutMe: 'More about me',
   // Selected work: a few cases as lines of capitals, each name with its picture after it, opening one after another
@@ -255,9 +281,9 @@ export const story = {
   // (June 2026), as published. (Until 2026-11-28 it was "AI doesn't replace intuition. It amplifies it.", Microsoft
   // Design 2025: his too, but a "not this, that" sentence is the first thing that reads as written by a machine.)
   quote: null as { text: string; from: string } | null,
-  // (Three sentences of his on being many things at once stood between the parts on 2026-11-29, and went the same day:
+  // (Three sentences of his on being many things at once stood between the parts on 2026-11-28, and went the same day:
   // "algumas frases muito óbvias… todos falamos frases óbvias né ;)", and the home "muito personalístico".)
-  // A second cover, further down, a case set the size of the window when it is reached (Braz, 2026-11-29: "pode ter mais
+  // A second cover, further down, a case set the size of the window when it is reached (Braz, 2026-11-28: "pode ter mais
   // um thumbnail da parte de trabalho mais num hero moment que aparece animado no scroll, tipo um segundo slide mas mais
   // serendipity e inesperado, algum projeto importante"; then, of the Dotetsu film on cyan first set here, "essa tela azul,
   // não sei, não é legal. Acho que alguma foto do 77 Things do Uber"): the book's poster, folded, from the case. (The
@@ -266,7 +292,7 @@ export const story = {
   // Gone the same night ("podemos tirar aquela imagem do 77 Things na home, a imagem extra"): null leaves it out; the
   // last one was { key: 'uber/77things', img: 'media/uber/77/479.jpg', a: 2000 / 1333, alt: 'The 77 Things poster, folded' }.
   hero: null as { key: string; img?: string; film?: string; poster?: string; a: number; alt: string } | null,
-  // Selected experiments (Braz, 2026-11-29: "fala do meu Instagram em uma parte onde faço experimentos e aí uns selected
+  // Selected experiments (Braz, 2026-11-28: "fala do meu Instagram em uma parte onde faço experimentos e aí uns selected
   // experimentos incluindo a animação do tijolo"), 4 : 5 as he posts them: the brick (Downloads/tijolo.mp4), the END
   // button (Downloads/Botao.mp4), a robotic arm and Power Particles 2 (Desktop/INSTANOVO, from his Instagram). The
   // package in bubble wrap (NOVO MOCK/323.mp4) stood here before and went: NASA's mark, which the site keeps out until
@@ -279,7 +305,8 @@ export const story = {
   ],
   // their head: where he posts them (his words above), and the way there (site.social's Instagram)
   experiments: { label: 'Selected experiments', line: 'Instagram is where I post my experiments.', handle: '@brazdepina.exp', url: 'https://www.instagram.com/brazdepina.exp' },
-  // Practice: after it, what he does, a cell to a discipline: its name, one or two sentences of what he has done in
+  // Practice (on the home until 2026-11-28, when the statements took its place; printed now on the résumé, and read
+  // by Ask): what he does, a cell to a discipline: its name, one or two sentences of what he has done in
   // it, and where to see it (\`to\`: a case, a piece on Work 'p/key', or 'articles'; \`see\`: what the way there reads).
   // It stands where six sentences from his articles stood until 2026-11-28 (Braz: "aquelas notes estão só trechos
   // meio óbvios, meio coach style"): every clause here is a published fact (his LinkedIn and Behance résumés, his
@@ -294,7 +321,7 @@ export const story = {
       { k: 'Design systems', text: '77 Things, Uber’s new identity system pushed through a whole book. At Microsoft, the design system of WindCrest, a caregiving app.', to: 'uber/77things', see: '77 Things' },
       { k: 'Product design', text: 'Visual, UI and UX for the Microsoft 365 Copilot app. Then design vision and strategy for Nubank’s global app, with its Chief Design Officer.', to: 'p/copilot', see: 'Copilot' },
       { k: 'AI tools', text: 'Products designed, then built by directing AI agents: a studio of twenty agents, a deck kit for a team, a 3D tool with an assistant inside.', to: 'kuroko', see: 'KUROKO 01' },
-      { k: '3D and motion', text: 'Objects modelled in Plasticity, lit and animated in Cinema 4D and Redshift. Yanko Design has written about ten of them.', to: 'dotetsu', see: 'Dotetsu' },
+      { k: '3D and motion', text: 'Objects modelled in Plasticity, lit and animated in Cinema 4D and Redshift. Yanko Design has written about eleven of them.', to: 'dotetsu', see: 'Dotetsu' },
       { k: 'Writing and talks', text: 'Pieces on design, leadership and working with AI, and talks in English and Portuguese. A profile by Microsoft Design in 2025.', to: 'articles', see: 'All articles' },
     ] as Array<{ k: string; text: string; to: string; see: string }>,
   },
@@ -358,7 +385,7 @@ export const tools: Tool[] = [
   { id: '3tonic', name: '3TONIC', url: 'https://3tonic.com/', line: 'Build your chord: pick notes, hear them, learn what they are.', status: 'Beta 1.5', still: 'media/tools/3t/home.jpg', screen: [1440, 900] },
   { id: 'gryd8', name: 'gryd8', url: 'https://gryd8.com/', line: 'A workshop that turns design taste into machine instructions.', status: 'Proof of concept', still: 'media/tools/g8/home.jpg', screen: [1600, 900] },
   { id: 'kuroko', name: 'KUROKO 01', url: 'app/depinabraz-_f8z6o/index.html', line: 'An AI studio, under construction.', status: 'In development', still: 'media/live/kuroko.jpg', screen: [1440, 900] },
-  // (the Monetization Deck ran here until 2026-11-29: Microsoft's work, film and pictures only on the public site)
+  // (the Monetization Deck ran here until 2026-11-28: Microsoft's work, film and pictures only on the public site)
   // (Dotetsu's web preview ran here until 2026-11-27: Braz, "é um app tão pesado, que o run it não dá, fica muito
   // pesado. vamos ter que tirar")
 ];
@@ -918,7 +945,7 @@ const companies: Record<string, Case> = {
             ],
           },
           {
-            // his renders from Instagram (Desktop/INSTANOVO, 2026-11-29), its animations on their screens; the one of the
+            // his renders from Instagram (Desktop/INSTANOVO, 2026-11-28), its animations on their screens; the one of the
             // device the case already shows (How it is made) left out. In 3D with Pedro Leitin by Braz's word of
             // 2026-11-27 ("os 3ds do kodo7 foi parceria com o Pedro Leitin"), the walkie-talkie lettered Kodō-7 as well.
             id: 'renders', title: 'Where it runs', cover: 0,
@@ -1368,7 +1395,7 @@ const companies: Record<string, Case> = {
     hero: true,
     sections: [
       {
-        id: 'studio', title: 'The agent', cover: 0, thumb: { ...scene('kuroko/constellation-ink', 'Kizami 16’s 49 delegations, in order'), da: 16 / 9 }, // in ink, its lines in paper (Braz, 2026-11-29: "inverta a cor do thumb do KUROKO, o branco meio que deixa sem contraste a tela"); the paper original is kuroko/constellation paper: 'paper/kuroko-01/index.html',
+        id: 'studio', title: 'The agent', cover: 0, thumb: { ...scene('kuroko/constellation-ink', 'Kizami 16’s 49 delegations, in order'), da: 16 / 9 }, // in ink, its lines in paper (Braz, 2026-11-28: "inverta a cor do thumb do KUROKO, o branco meio que deixa sem contraste a tela"); the paper original is kuroko/constellation paper: 'paper/kuroko-01/index.html',
         line: 'An AI agent that works as a design studio.',
         // (the audit, the paper's Table 1: a navigation stack over a list at eleven identical sites, one .tint() per
         // app, no bundled font in any project)
@@ -1587,7 +1614,7 @@ const companies: Record<string, Case> = {
     name: 'A_79',
     tone: 'ink',
     // The credits and how it was made are his own: the Behance page as a search showed it (2026-11-28), then his own
-    // account, sent on 2026-11-29 (docs/research/a79-2026-11-29.md: how Cartwheel came to him, the rigid first robot,
+    // account, sent on 2026-11-28 (docs/research/a79-2026-11-29.md: how Cartwheel came to him, the rigid first robot,
     // Cleiton's surface for a robot that tests movement, Pedro's scenes in Cinema 4D, the credits as he gives them).
     description: 'A robot I modelled for fun and made to move with Cartwheel, then finished with two friends.',
     meta: [['Role', 'Creative direction, robot modelling'], ['Years', '2024'], ['Scope', 'Model · Surface · Light · Motion']],
@@ -1845,7 +1872,9 @@ const companies: Record<string, Case> = {
         media: [
           img('dos/m/poster', 'The Brothers Karamazov, as the engine drew it, held up', { bleed: true }),
           film('dos/m/portrait', 'The Cover studio: one book in every composition and palette', { bleed: true, arrive: true }),
-          stage('The Cover studio: one cover changed, a series, a dice roll', [['', [D17.studio, D17.custom, D17.inks, D17.series, D17.colour, D17.roll]]], { count: '6 flows · 75 s' }),
+          // (Braz, 2026-11-28: "repetição da parte de customização de capa": the two flows that walked the same
+          // compositions and palettes again, A cover customised and Type and inks, are out; D17 keeps them)
+          stage('The Cover studio: one cover changed, a series, colours, a dice roll', [['', [D17.studio, D17.series, D17.colour, D17.roll]]], { count: '4 flows · 54 s' }),
           flow('dos-cover', 'A cover from a seed', 0.5, 7),
         ],
       },
@@ -1862,7 +1891,8 @@ const companies: Record<string, Case> = {
           series('The Idiot', drawn('the-idiot'), 0),
           series('Anna Karenina', drawn('anna-karenina'), 0),
           series('The Brothers Karamazov', drawn('the-brothers-karamazov'), 0),
-          stage('The cover lab, before the posters', [['', [shots('The cover lab', [['dos/lab-0903', 'Flat shapes on a grid'], ['dos/lab-0904', 'A system by the book’s category']], [440, 956], 3.4)]]]),
+          // (the cover lab's two captures stood here until 2026-11-28: "esse cover lab final, que usa até uma UI antiga
+          // antes de eu corrigir"; media/dos/lab-0903 and lab-0904)
         ],
       },
       {
@@ -2056,8 +2086,8 @@ const companies: Record<string, Case> = {
         text: [
           'ASA means morning. It is a coffee machine I’m designing, modelled by hand in Plasticity. The beans stay whole in a sealed canister until you dock it and turn it. Every flow on this page was tried on it.',
         ],
-        // his renders of it (Desktop/INSTANOVO, from Instagram, 2026-11-29), dressed in the bench's templates, none of
-        // the three Work's study shows (s/coffee). NASA's first and large, as he asked (Braz, 2026-11-29: "dê destaque para
+        // his renders of it (Desktop/INSTANOVO, from Instagram, 2026-11-28), dressed in the bench's templates, none of
+        // the three Work's study shows (s/coffee). NASA's first and large, as he asked (Braz, 2026-11-28: "dê destaque para
         // o render da cafeteira da NASA, que você nem subiu ele"); Apollo's and Correio's still out
         media: [
           img('dotetsu/asa/asa-nasa', 'ASA in NASA’s white, on a plinth', { full: true }),
@@ -2182,7 +2212,7 @@ export const articles = {
   ] as Article[],
 };
 
-// About, in Contact's place (Braz, 2026-11-29: "Contact, ao invés de ser uma página de contact simples, vai ser About,
+// About, in Contact's place (Braz, 2026-11-28: "Contact, ao invés de ser uma página de contact simples, vai ser About,
 // e ali realmente vamos descer a caneta, falar sobre mim, minha trajetória, do Brasil aos EUA, moro em Redmond";
 // "um About que me venda como mais que um designer, mas um ser humano criativo e que usa a criatividade para viver").
 // The page keeps its address (?s=contact, and ?s=about) and its name in the code. His story in his first person,
@@ -2192,9 +2222,15 @@ export const articles = {
 // posts, his Behance pages, Microsoft Design's profile (29 July 2025) and his résumés. Then Experience, as a résumé,
 // and the ways to write.
 export interface AboutPart { k: string; when: string; text: string[]; after?: boolean } // after: it stands after Experience
+/** The résumé (Braz, 2026-11-28: "Vamos desenhar um CV/resume na linguagem do site, super otimizado para AI, recruiters e
+    etc, mas super designístico, botão de download no about final da página, e disponível no search engine"): two
+    sheets made from this file's own words by scripts/resume.mjs (run it again when Experience, About, Practice, the
+    selected cases or the articles change), kept in public/resume: the PDF a person downloads, the page, and the same
+    as Markdown and JSON Resume for a machine. About ends with the way to the PDF; Ask gives it when asked. */
+export const resume = { label: 'Download résumé', note: 'PDF · 2 pages', pdf: 'resume/Braz-De-Pina-Resume.pdf', page: 'resume/index.html' };
 export const contact = {
   title: 'About',
-  // About, rewritten on 2026-11-29 (late). Braz, of the story a part to a place that stood here (Goiás, BR/BAUEN, San
+  // About, rewritten on 2026-11-28 (late). Braz, of the story a part to a place that stood here (Goiás, BR/BAUEN, San
   // Francisco, Seattle, Redmond, Things I love; kept in backups/content.2026-11-29-before-pass11.ts): "o texto sobre o
   // about tá extremamente personalista, muito ruim, não tá profissional. Tem que ter a minha voz, mas mais como um
   // currículo profissional… uma coisa é o que eu fiz, isso é objetivo; tem coisa que é mais poético, que é como me tornei
@@ -2232,10 +2268,12 @@ export const contact = {
     ] },
   ] as AboutPart[],
   // what he is open to, at the foot, as he asked on 2026-11-27 ("aberto a conversar, palestras e mentoria de uma forma
-  // elegante"); talks are not offered outright since 2026-11-29 ("não quero isso explícito")
+  // elegante"). Talks left it for some hours (2026-11-28, read from "não quero isso explícito") and came back at his word
+  // (2026-11-28: "você tirou o talks da parte que eu estou aberto para, acho importante").
   label: 'Open to',
   open: [
     { t: 'Conversations', d: 'About design, product, or something you’re making.' },
+    { t: 'Talks', d: 'Talks, panels and podcasts, in English or Portuguese.' },
     { t: 'Mentoring', d: 'One to one, for designers at any stage.' },
   ],
   write: 'Write',
@@ -2247,7 +2285,7 @@ export const contact = {
 // Sites that run here, whole. Each is a build copied by scripts/import-live.mjs into
 // public/app/<id>/, the path it was made for. The lines are the sites' own words.
 export interface Live { id: string; name: string; of: string; year: string; status: string; path?: string; still: string; line: string; film?: string } // film: the site in use, as its thumbnail; no path: shown, never run
-// (MAI's site and the Monetization Deck lost their paths on 2026-11-29: Microsoft's work, filmed and pictured here but
+// (MAI's site and the Monetization Deck lost their paths on 2026-11-28: Microsoft's work, filmed and pictured here but
 // not to be opened by anyone at brazdepina.com; Braz: "só filme e foto". Their builds: .private-apps/, which git ignores and no build publishes.)
 export const live: Live[] = [
   { id: 'mai', name: 'MAI/M Visual Studio', of: 'Microsoft AI', year: '2026', status: 'Live', still: 'media/live/mai.jpg', film: 'live/mai',
@@ -2310,10 +2348,10 @@ export const experiments: Study[] = [
   // they show, placeholders until Braz names them
   study('letter', 'Letter as object', 1),
   study('hand', 'Mechanical hand', 1),
-  // (from his Instagram, Desktop/INSTANOVO, 2026-11-29: the soap dish he made, and a robotic hand with its film)
+  // (from his Instagram, Desktop/INSTANOVO, 2026-11-28: the soap dish he made, and a robotic hand with its film)
   study('soap-dish', 'Soap dish', 4),
   study('robot-hand', 'Robotic hand', 6, undefined, [6], 2),
-  // the home's experiments on Work as well (Braz, 2026-11-29: "na parte de trabalho, pode pôr também as animações da
+  // the home's experiments on Work as well (Braz, 2026-11-28: "na parte de trabalho, pode pôr também as animações da
   // home, dos experimentos que não estão na galeria de trabalho"); named by what they show, Power Particles 2 by its own
   // label
   study('brick', 'Brick', 1, undefined, [1]),
