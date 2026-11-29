@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <rect width="800" height="800" fill="#e7e6e1"/>
+  <g fill="#141414"><circle cx="175.0" cy="175.0" r="40.5"/><circle cx="325.0" cy="175.0" r="40.5"/><circle cx="475.0" cy="175.0" r="40.5"/><circle cx="625.0" cy="175.0" r="40.5"/><circle cx="175.0" cy="325.0" r="40.5"/><circle cx="325.0" cy="325.0" r="40.5"/><circle cx="475.0" cy="325.0" r="40.5"/><circle cx="625.0" cy="325.0" r="40.5"/><circle cx="175.0" cy="475.0" r="40.5"/><circle cx="325.0" cy="475.0" r="40.5"/><circle cx="475.0" cy="475.0" r="40.5"/><circle cx="625.0" cy="475.0" r="40.5"/><circle cx="175.0" cy="625.0" r="40.5"/><circle cx="325.0" cy="625.0" r="40.5"/><circle cx="475.0" cy="625.0" r="40.5"/><circle cx="625.0" cy="625.0" r="40.5"/></g>
+  <text x="24" y="778" font-family="'Geist Mono', ui-monospace, Menlo, Consolas, monospace" font-size="20" fill="#141414">E04 · 4 × 4</text>
+</svg>

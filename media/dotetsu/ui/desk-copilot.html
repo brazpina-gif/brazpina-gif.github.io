@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="pt-BR" data-frozen=""><head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+    <title>Copilot</title>
+    <style>
+      /* Same plane and islands as the app (BRZ3D shell.css): the header sits on
+         the ground at the app bar's height, the conversation is one island
+         whose bottom lines up with the app's islands above the status line. */
+      :root {
+        --ground: #0c0c0d;
+        --island: #161617;
+        --island-hi: #1f1f21;
+        --wash-1: rgb(255 255 255 / 0.055);
+        --wash-2: rgb(255 255 255 / 0.09);
+        --hair: rgb(255 255 255 / 0.065);
+        --hair-2: rgb(255 255 255 / 0.11);
+        --ink-1: rgb(255 255 255 / 0.92);
+        --ink-2: rgb(255 255 255 / 0.62);
+        --ink-3: rgb(255 255 255 / 0.4);
+        --solid: #f1f1f1;
+        --on-solid: #111112;
+        --accent: #d97757;
+        --scrim: rgb(0 0 0 / 0.72);
+        /* Fluent system icons (16 px; the chevron 12 px), drawn as masks: the same icons on every system. */
+        --i-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m2.59 2.72.06-.07a.5.5 0 0 1 .63-.06l.07.06L8 7.29l4.65-4.64a.5.5 0 0 1 .7.7L8.71 8l4.64 4.65c.18.17.2.44.06.63l-.06.07a.5.5 0 0 1-.63.06l-.07-.06L8 8.71l-4.65 4.64a.5.5 0 0 1-.7-.7L7.29 8 2.65 3.35a.5.5 0 0 1-.06-.63l.06-.07z'/%3E%3C/svg%3E");
+        --i-attach: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.28 7.98a.5.5 0 0 0 .86.35l4.6-4.6A2.5 2.5 0 0 1 12 5.5a2.5 2.5 0 0 1-.73 1.77l-5.3 5.3a1 1 0 0 1-1.71-.7 1 1 0 0 1 .3-.71l5.3-5.3a.5.5 0 0 0-.7-.7l-5.32 5.29a2 2 0 1 0 2.83 2.83l5.3-5.3A3.49 3.49 0 0 0 9.5 2c-.9 0-1.8.34-2.48 1.02l-4.6 4.6a.5.5 0 0 0-.14.35'/%3E%3C/svg%3E");
+        --i-camera: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0m-1 0a2 2 0 1 0-4 0 2 2 0 0 0 4 0M6.62 2a1.5 1.5 0 0 0-1.34.83L4.69 4H4a2 2 0 0 0-2 2v5c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-.7l-.58-1.17A1.5 1.5 0 0 0 9.38 2zm-.45 1.28A.5.5 0 0 1 6.62 3h2.76q.3 0 .45.28l.72 1.44A.5.5 0 0 0 11 5h1a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h1a.5.5 0 0 0 .45-.28z'/%3E%3C/svg%3E");
+        --i-copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 6H4a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1h1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7c0-1.1.9-2 2-2h1zm7-4a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4c0-1.1.9-2 2-2zM8 3a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1z'/%3E%3C/svg%3E");
+        --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M13.86 3.66a.5.5 0 0 1-.02.7l-7.93 7.48a.6.6 0 0 1-.84-.02L2.4 9.1a.5.5 0 0 1 .72-.7l2.4 2.44 7.65-7.2a.5.5 0 0 1 .7.02'/%3E%3C/svg%3E");
+        --i-doc: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 1a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h6a2 2 0 0 0 2-2V5.41c0-.4-.16-.78-.44-1.06L9.65 1.44A1.5 1.5 0 0 0 8.59 1zM4 3a1 1 0 0 1 1-1h3v2.5C8 5.33 8.67 6 9.5 6H12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zm7.8 2H9.5a.5.5 0 0 1-.5-.5V2.2z'/%3E%3C/svg%3E");
+        --i-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M11.5 5.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0M2 4.5A2.5 2.5 0 0 1 4.5 2h7A2.5 2.5 0 0 1 14 4.5v7a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 2 11.5zM4.5 3C3.67 3 3 3.67 3 4.5v7q0 .35.15.65L6.8 8.49a1.7 1.7 0 0 1 2.4 0l3.65 3.66q.15-.3.15-.65v-7c0-.83-.67-1.5-1.5-1.5zm7.65 9.85L8.5 9.2a.7.7 0 0 0-1 0l-3.65 3.65q.3.15.65.15h7q.35 0 .65-.15'/%3E%3C/svg%3E");
+        --i-stop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 2C2.67 2 2 2.67 2 3.5v9c0 .83.67 1.5 1.5 1.5h9c.83 0 1.5-.67 1.5-1.5v-9c0-.83-.67-1.5-1.5-1.5z'/%3E%3C/svg%3E");
+        --i-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.15 4.65c.2-.2.5-.2.7 0L6 7.79l3.15-3.14a.5.5 0 1 1 .7.7l-3.5 3.5a.5.5 0 0 1-.7 0l-3.5-3.5a.5.5 0 0 1 0-.7'/%3E%3C/svg%3E");
+        --mono: 12px/18px "Cascadia Mono", Consolas, monospace;
+        color-scheme: dark;
+      }
+      :root[data-theme="light"] {
+        --ground: #e7e7e9;
+        --island: #fbfbfc;
+        --island-hi: #f0f0f2;
+        --wash-1: rgb(20 20 24 / 0.045);
+        --wash-2: rgb(20 20 24 / 0.075);
+        --hair: rgb(20 20 24 / 0.075);
+        --hair-2: rgb(20 20 24 / 0.13);
+        --ink-1: rgb(18 18 20 / 0.92);
+        --ink-2: rgb(18 18 20 / 0.6);
+        --ink-3: rgb(18 18 20 / 0.42);
+        --solid: #1b1b1d;
+        --on-solid: #ffffff;
+        --scrim: rgb(20 20 24 / 0.55);
+        color-scheme: light;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100%;
+        background: var(--ground);
+        color: var(--ink-1);
+        font: 13px/20px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      /* Same geometry as the app's islands: below the app bar (52), 8 from
+         the window edge, ending above the status line (36). */
+      body {
+        display: grid;
+        grid-template-rows: minmax(0, 1fr);
+        padding: 52px 8px 36px 0;
+      }
+      button { cursor: default; }
+      /* Fluent system icons from the masks above (no hand-drawn glyphs). */
+      [data-icon]::before {
+        content: "";
+        display: inline-block;
+        flex: none;
+        width: var(--icon-size, 16px);
+        height: var(--icon-size, 16px);
+        background-color: currentColor;
+        mask: var(--icon) center / contain no-repeat;
+        vertical-align: middle;
+      }
+      /* data-icon keeps the Segoe code point it always named. */
+      [data-icon="\E711"] { --icon: var(--i-close); }
+      [data-icon="\E723"] { --icon: var(--i-attach); }
+      [data-icon="\E722"] { --icon: var(--i-camera); }
+      [data-icon="\E8C8"] { --icon: var(--i-copy); }
+      [data-icon="\E73E"] { --icon: var(--i-check); }
+      [data-icon="\E8A5"] { --icon: var(--i-doc); }
+      [data-icon="\EB9F"] { --icon: var(--i-image); }
+      /* The title row inside the island, as the app's panels have it: the
+         name only (the app bar's Copilot button already carries the mark). */
+      header {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        height: 40px;
+        padding: 0 8px 0 4px;
+      }
+      header strong {
+        flex: 1;
+        padding-left: 12px;
+        font-weight: 600;
+        font-size: 13px;
+        color: var(--ink-1);
+      }
+      /* Model picker: a quiet pill; its list opens over it as one surface. */
+      #model {
+        appearance: base-select;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        box-sizing: border-box;
+        height: 28px;
+        line-height: 20px;
+        padding: 0 10px 0 12px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--wash-1);
+        color: var(--ink-1);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        anchor-name: --model;
+        transition: background-color 120ms linear;
+      }
+      #model:hover { background: var(--wash-2); }
+      #model::picker-icon {
+        content: "";
+        width: 10px;
+        height: 10px;
+        background-color: currentColor;
+        mask: var(--i-chevron) center / contain no-repeat;
+        color: var(--ink-3);
+        transition: rotate 220ms cubic-bezier(0.2, 0, 0, 1);
+      }
+      #model:open::picker-icon { rotate: 180deg; }
+      #model::picker(select) {
+        appearance: base-select;
+        position-area: none;
+        position-anchor: --model;
+        top: calc(anchor(top) - 4px);
+        right: calc(anchor(right) - 4px);
+        min-inline-size: 200px;
+        margin: 0;
+        padding: 4px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--island-hi);
+        color: var(--ink-1);
+        box-shadow: 0 0 0 1px var(--hair-2), 0 20px 48px -12px rgb(0 0 0 / 0.6);
+      }
+      #model option {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 32px;
+        padding: 0 10px 0 6px;
+        border-radius: 8px;
+        font-size: 13px;
+      }
+      #model option:hover { background: var(--wash-1); }
+      #model option:checked { background: var(--wash-2); font-weight: 500; }
+      #model option::checkmark { width: 16px; text-align: center; font-size: 12px; }
+      #model option small { margin-left: auto; color: var(--ink-3); font-size: 11px; }
+      /* The closed pill shows the effort; its note only appears in the list. */
+      #model > button { display: contents; }
+      #model selectedcontent small { display: none; }
+      .icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 32px;
+        min-width: 32px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--ink-2);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        transition: background-color 120ms linear, color 120ms linear;
+      }
+      .icon[data-icon]:empty { padding: 0; }
+      .icon:hover:not(:disabled) {
+        background: var(--wash-1);
+        color: var(--ink-1);
+      }
+      .icon:disabled { opacity: 0.4; }
+      #close { --icon-size: 12px; }
+      .island {
+        position: relative;
+        display: grid;
+        grid-template-rows: 40px minmax(0, 1fr) auto;
+        min-height: 0;
+        border-radius: 14px;
+        background: var(--island);
+        overflow: hidden;
+      }
+      #log {
+        overflow-y: auto;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        scrollbar-width: thin;
+        scrollbar-color: var(--wash-2) transparent;
+      }
+      .empty {
+        margin: auto 0;
+        color: var(--ink-2);
+      }
+      .empty p {
+        margin: 0 0 16px;
+      }
+      .chips {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+      }
+      .chips button {
+        min-height: 32px;
+        padding: 6px 12px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--wash-1);
+        color: var(--ink-1);
+        font: inherit;
+        text-align: left;
+        transition: background-color 120ms linear;
+      }
+      .chips button:hover {
+        background: var(--wash-2);
+      }
+      .message {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+        animation: rise 220ms cubic-bezier(0.05, 0.7, 0.1, 1);
+      }
+      .message.settled { animation: none; }
+      @keyframes rise {
+        from { opacity: 0; translate: 0 4px; }
+      }
+      /* User turn: attachments above a bubble, both aligned to the right. */
+      .user {
+        align-self: flex-end;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+        max-width: 88%;
+      }
+      .bubble {
+        padding: 8px 12px;
+        border-radius: 16px 16px 4px 16px;
+        background: var(--wash-2);
+        white-space: pre-wrap;
+      }
+      .user .files {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 4px;
+      }
+      .thumb {
+        display: block;
+        width: 72px;
+        height: 72px;
+        padding: 0;
+        border: 0;
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--wash-1);
+        box-shadow: inset 0 0 0 1px var(--hair);
+        cursor: zoom-in;
+      }
+      .thumb img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .thumb.missing {
+        display: grid;
+        place-items: center;
+        color: var(--ink-3);
+        cursor: default;
+      }
+      .file-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        max-width: 100%;
+        height: 32px;
+        padding: 0 12px 0 10px;
+        border-radius: 10px;
+        background: var(--wash-1);
+        color: var(--ink-2);
+        font-size: 12px;
+      }
+      .file-pill { --icon-size: 14px; }
+      .file-pill span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      /* Assistant turn: rendered Markdown and a quiet copy action. */
+      .assistant .body > :first-child { margin-top: 0; }
+      .assistant .body > :last-child { margin-bottom: 0; }
+      .assistant p { margin: 0 0 8px; }
+      .assistant ul, .assistant ol { margin: 0 0 8px; padding-left: 20px; }
+      .assistant li { margin: 2px 0; }
+      .assistant li > ul, .assistant li > ol { margin: 2px 0 0; }
+      .assistant h3, .assistant h4, .assistant h5 {
+        margin: 12px 0 4px;
+        font-weight: 600;
+        line-height: 20px;
+      }
+      .assistant h3 { font-size: 15px; }
+      .assistant h4 { font-size: 14px; }
+      .assistant h5 { font-size: 13px; }
+      .assistant hr {
+        margin: 12px 0;
+        border: 0;
+        border-top: 1px solid var(--hair-2);
+      }
+      .assistant blockquote {
+        margin: 0 0 8px;
+        padding: 0 0 0 12px;
+        border-left: 2px solid var(--hair-2);
+        color: var(--ink-2);
+      }
+      .assistant a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+      .assistant code {
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: var(--wash-1);
+        font: var(--mono);
+      }
+      .assistant .table {
+        margin: 0 0 8px;
+        overflow-x: auto;
+        scrollbar-width: thin;
+      }
+      .assistant table {
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      .assistant th, .assistant td {
+        padding: 4px 8px;
+        border-bottom: 1px solid var(--hair);
+        text-align: left;
+        vertical-align: top;
+      }
+      .assistant th { color: var(--ink-2); font-weight: 600; }
+      .code {
+        margin: 0 0 8px;
+        border-radius: 10px;
+        background: var(--wash-1);
+        overflow: hidden;
+      }
+      .code-head {
+        display: flex;
+        align-items: center;
+        height: 28px;
+        padding: 0 2px 0 12px;
+        color: var(--ink-3);
+        font-size: 11px;
+      }
+      .code-head span { flex: 1; }
+      .code pre {
+        margin: 0;
+        padding: 0 12px 10px;
+        overflow-x: auto;
+        scrollbar-width: thin;
+      }
+      .code pre code {
+        padding: 0;
+        background: none;
+        white-space: pre;
+      }
+      .mini {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 24px;
+        padding: 0;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--ink-3);
+        transition: background-color 120ms linear, color 120ms linear, opacity 120ms linear;
+      }
+      .mini { --icon-size: 13px; }
+      .mini:hover { background: var(--wash-1); color: var(--ink-1); }
+      .mini.done { color: var(--ink-1); }
+      .actions {
+        display: flex;
+        gap: 2px;
+        margin: 4px 0 0 -6px;
+        opacity: 0;
+        transition: opacity 120ms linear;
+      }
+      .assistant:hover .actions,
+      .assistant:focus-within .actions,
+      .assistant:last-child .actions { opacity: 1; }
+      .streaming .actions { display: none; }
+      /* Text the assistant wrote before going on working: its copy button floats over the end of the text on
+         hover, so the turn keeps the log's 12 px rhythm instead of a reserved, empty row. */
+      .assistant:not(:last-child) { position: relative; }
+      .assistant:not(:last-child) .actions {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        margin: 0;
+        border-radius: 6px;
+        background: var(--island);
+      }
+      .activity {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        width: fit-content;
+        max-width: 100%;
+        min-height: 24px;
+        padding: 2px 10px;
+        border-radius: 999px;
+        background: var(--wash-1);
+        color: var(--ink-2);
+        font-size: 12px;
+        line-height: 18px;
+      }
+      .activity::before {
+        content: "";
+        flex: none;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+      .activity .detail {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--ink-3);
+      }
+      .activity .count { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+      /* Consecutive activity lines sit close together, as one trail. */
+      .activity + .activity { margin-top: -8px; }
+      .error {
+        padding: 8px 12px;
+        border-radius: 12px;
+        background: color-mix(in oklab, #c4483f 22%, var(--island));
+        color: var(--ink-1);
+      }
+      .error code { font: var(--mono); }
+      .error details { margin-top: 4px; color: var(--ink-2); font-size: 12px; }
+      .error summary { cursor: default; }
+      .error pre {
+        margin: 4px 0 0;
+        max-height: 160px;
+        overflow: auto;
+        font: var(--mono);
+        font-size: 11px;
+        white-space: pre-wrap;
+      }
+      .note {
+        align-self: center;
+        color: var(--ink-3);
+        font-size: 12px;
+        text-align: center;
+      }
+      .thinking {
+        color: var(--ink-3);
+        font-size: 12px;
+      }
+      .thinking::after {
+        content: "\2026";
+        animation: blink 1.2s steps(3) infinite;
+      }
+      @keyframes blink { 50% { opacity: 0.2; } }
+      footer {
+        padding: 0 12px 12px;
+      }
+      .notice {
+        margin: 0 4px 8px;
+        padding: 6px 10px;
+        border-radius: 10px;
+        background: color-mix(in oklab, var(--accent) 16%, var(--island));
+        color: var(--ink-1);
+        font-size: 12px;
+        line-height: 18px;
+      }
+      .composer {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 8px 6px 6px 12px;
+        border-radius: 12px;
+        background: var(--island-hi);
+        box-shadow: inset 0 0 0 1px var(--hair);
+        transition: box-shadow 120ms linear;
+      }
+      .composer:focus-within { box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+      .attachments {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 0 6px 4px 0;
+      }
+      .attachment {
+        position: relative;
+        flex: none;
+      }
+      .attachment .thumb { width: 56px; height: 56px; }
+      .attachment .file-pill { height: 56px; max-width: 220px; padding-right: 30px; }
+      .attachment .file-pill small { display: block; color: var(--ink-3); font-size: 11px; line-height: 14px; }
+      .attachment .file-pill div { min-width: 0; }
+      .attachment .file-pill div span { display: block; color: var(--ink-1); }
+      .remove {
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        display: grid;
+        place-items: center;
+        width: 20px;
+        height: 20px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: rgb(0 0 0 / 0.62);
+        color: #fff;
+        opacity: 0;
+        transition: opacity 120ms linear;
+      }
+      .remove { --icon-size: 8px; }
+      .attachment:hover .remove,
+      .attachment:focus-within .remove { opacity: 1; }
+      textarea {
+        min-height: 20px;
+        max-height: 180px;
+        margin: 0;
+        padding: 0 6px 0 0;
+        border: 0;
+        outline: none;
+        resize: none;
+        background: transparent;
+        color: var(--ink-1);
+        font: inherit;
+      }
+      textarea::placeholder { color: var(--ink-3); }
+      textarea:focus-visible { outline: none; }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        margin-left: -6px;
+      }
+      .row .grow { flex: 1; }
+      #send {
+        height: 32px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--solid);
+        color: var(--on-solid);
+        font: inherit;
+        font-weight: 600;
+        transition: opacity 120ms linear, scale 120ms cubic-bezier(0.2, 0, 0, 1);
+      }
+      #send:active { scale: 0.97; }
+      #send:disabled { opacity: 0.4; }
+      #send.stop::before {
+        content: "";
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        margin-right: 6px;
+        background-color: currentColor;
+        mask: var(--i-stop) center / contain no-repeat;
+        vertical-align: -1px;
+      }
+      .hint {
+        margin: 8px 4px 0;
+        color: var(--ink-3);
+        font-size: 11px;
+        line-height: 16px;
+      }
+      /* Drop target over the whole conversation island. */
+      .drop {
+        position: absolute;
+        inset: 8px;
+        z-index: 5;
+        display: grid;
+        place-items: center;
+        border-radius: 12px;
+        border: 1.5px dashed var(--ink-3);
+        background: color-mix(in oklab, var(--island) 94%, transparent);
+        backdrop-filter: blur(6px);
+        color: var(--ink-1);
+        text-align: center;
+        pointer-events: none;
+      }
+      .drop > div {
+        display: grid;
+        justify-items: center;
+        gap: 2px;
+      }
+      .drop > div::before {
+        content: "";
+        width: 24px;
+        height: 24px;
+        margin-bottom: 8px;
+        background-color: var(--ink-2);
+        mask: var(--i-attach) center / contain no-repeat;
+      }
+      .drop strong { font-weight: 600; }
+      .drop small { color: var(--ink-2); font-size: 12px; }
+      .drop[hidden] { display: none; }
+      /* Larger view of an image attachment. */
+      #preview {
+        max-width: calc(100vw - 32px);
+        max-height: calc(100vh - 32px);
+        margin: auto;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: #fff;
+        outline: none;
+      }
+      #preview::backdrop { background: var(--scrim); backdrop-filter: blur(2px); }
+      #preview figure { margin: 0; display: grid; justify-items: center; gap: 8px; }
+      #preview img {
+        display: block;
+        max-width: calc(100vw - 32px);
+        max-height: calc(100vh - 80px);
+        border-radius: 10px;
+        box-shadow: 0 20px 48px -12px rgb(0 0 0 / 0.6);
+        background: var(--island);
+      }
+      #preview figcaption { font-size: 12px; color: rgb(255 255 255 / 0.8); text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); }
+      :focus-visible {
+        outline: 2px solid var(--ink-2);
+        outline-offset: 2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .message { animation: none; }
+      }
+    </style>
+  <style>.brz-app select::picker-icon, .brz-app details>summary:not(.brz-section-title):not(:has(svg)):before { content: ""; display: inline-block; width: 10px; height: 10px; background-color: var(--ink-3); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 3.5 5 7l3.5-3.5' fill='none' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E") center / 10px 10px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 3.5 5 7l3.5-3.5' fill='none' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E") center / 10px 10px no-repeat; }
+.brz-app details>summary:not(.brz-section-title):not(:has(svg)):before { transform: rotate(-90deg); }
+.brz-app details[open]>summary:not(.brz-section-title):not(:has(svg)):before { transform: none; }</style></head>
+  <body>
+    <div class="island" id="island">
+      <header>
+        <strong>Copilot</strong>
+        <select id="model" aria-label="Thinking effort" title="How much the assistant thinks before it answers"><button><selectedcontent>High</selectedcontent></button><option value="low">Fast</option><option value="medium">Medium</option><option value="high" selected="">High</option><option value="max">Max</option></select>
+        <button class="icon" id="reset" title="Começar uma conversa nova">Nova conversa</button>
+        <button class="icon" id="close" data-icon="" aria-label="Fechar painel" title="Fechar painel (Ctrl+Shift+A)"></button>
+      </header>
+      <main id="log" aria-live="polite"><div class="message user settled"><div class="bubble">Deixe os controles da máquina vermelhos, como os botões de uma máquina antiga, e me mostre de perto.</div></div><div class="message activity settled">Lendo os objetos<span class="detail">Controls</span></div><div class="message activity settled">Lendo os materiais</div><div class="message assistant settled"><div class="body"><p>Os controles são o botão giratório, a tampa dele e os três interruptores. Vou pintá-los de vermelho esmaltado, com um pouco de verniz.</p></div><div class="actions"><button class="mini" type="button" data-icon="" aria-label="Copiar resposta" title="Copiar resposta"></button></div></div><div class="message activity settled">Ajustando o material<span class="detail">Precision control knob</span></div><div class="message activity settled">Ajustando o material<span class="detail">Knob center cap</span></div><div class="message activity settled">Ajustando o material<span class="detail">Switch 01</span></div><div class="message activity settled">Ajustando o material<span class="detail">Switch 02</span></div><div class="message activity settled">Ajustando o material<span class="detail">Switch 03</span></div><div class="message activity settled">Enquadrando<span class="detail">Precision control knob</span></div><div class="message activity settled">Olhando o viewport</div><div class="message assistant settled"><div class="body"><p>Pronto: botão, tampa e os três interruptores em vermelho esmaltado (#C8231B), com verniz, e a vista nos controles. Quer o mesmo vermelho no puxador da tampa do reservatório?</p></div><div class="actions"><button class="mini" type="button" data-icon="" aria-label="Copiar resposta" title="Copiar resposta"></button></div></div></main>
+      <footer>
+        <div class="notice" id="notice" role="status" hidden=""></div>
+        <div class="composer" id="composer">
+          <div class="attachments" id="attachments" aria-label="Anexos" hidden=""></div>
+          <textarea id="input" rows="1" placeholder="Pergunte, peça uma mudança ou cole uma imagem…" aria-label="Mensagem"></textarea>
+          <div class="row">
+            <button class="icon" id="attach" data-icon="" aria-label="Anexar arquivos" title="Anexar imagens ou arquivos de texto"></button>
+            <button class="icon" id="snap" data-icon="" title="Anexar uma captura da vista atual do Dotetsu">Anexar vista</button>
+            <span class="grow"></span>
+            <button id="send">Enviar</button>
+          </div>
+        </div>
+        <input type="file" id="file" multiple="" hidden="" value="">
+        <div class="hint" id="hint">Enter envia · Shift+Enter nova linha · esforço High · sua conta Claude</div>
+      </footer>
+      <div class="drop" id="drop" hidden="">
+        <div><strong>Solte para anexar</strong><small>Imagens e arquivos de texto</small></div>
+      </div>
+    </div>
+    <dialog id="preview" aria-label="Imagem anexada">
+      <figure><img alt=""><figcaption></figcaption></figure>
+    </dialog>
+    
+  
+
+</body></html>

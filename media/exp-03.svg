@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <rect width="800" height="800" fill="#e7e6e1"/>
+  <g fill="#141414"><circle cx="200.0" cy="200.0" r="54.0"/><circle cx="400.0" cy="200.0" r="54.0"/><circle cx="600.0" cy="200.0" r="54.0"/><circle cx="200.0" cy="400.0" r="54.0"/><circle cx="400.0" cy="400.0" r="54.0"/><circle cx="600.0" cy="400.0" r="54.0"/><circle cx="200.0" cy="600.0" r="54.0"/><circle cx="400.0" cy="600.0" r="54.0"/><circle cx="600.0" cy="600.0" r="54.0"/></g>
+  <text x="24" y="778" font-family="'Geist Mono', ui-monospace, Menlo, Consolas, monospace" font-size="20" fill="#141414">E03 · 3 × 3</text>
+</svg>

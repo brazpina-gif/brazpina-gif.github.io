@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KUROKO 01, a working paper</title>
+<meta name="description" content="KUROKO 01 (Studio B): an evidence-bounded studio of language-model agents for research, design and engineering. System description, delegation record and five applications. Working paper, draft 0.1, November 2026.">
+<style>
+/* The paper keeps the portfolio's law: three colours, one weight, three sizes, rules only where they say something. */
+@font-face { font-family: 'Geist'; src: url(fonts/geist.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Geist Mono'; src: url(fonts/geist-mono.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+:root { --paper: #f3f2ee; --ink: #0d0d0c; --red: #e0281a; --s: 12px; --r: 17px; --t: 34px; --lh: 1.5; --g: 24px; --col: 680px; --mar: 120px;
+  --sans: 'Geist', 'Helvetica Neue', Helvetica, Arial, sans-serif; --mono: 'Geist Mono', ui-monospace, Menlo, monospace; }
+* { box-sizing: border-box; }
+html { background: var(--paper); color: var(--ink); }
+body { margin: 0; font: 400 var(--r) / var(--lh) var(--sans); font-weight: 400; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4, b, strong, th { font-weight: 400; }
+a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover, a:focus-visible { color: var(--red); outline: none; }
+.page { max-width: calc(var(--col) + 2 * var(--mar)); margin: 0 auto; padding: 48px var(--g) 96px; }
+.bar { display: flex; justify-content: space-between; gap: var(--g); font: 400 var(--s) / 1.5 var(--mono); border-bottom: 1px solid var(--ink); padding-bottom: 8px; margin: 0 0 72px; }
+.bar a { text-decoration: none; }
+.head, .sec, .abs, .refs, .notes { padding-left: var(--mar); padding-right: var(--mar); }
+.k { font: 400 var(--s) / 1.5 var(--mono); }
+h1 { font-size: var(--t); line-height: 1.15; margin: 12px 0 18px; letter-spacing: -0.01em; }
+.sub { margin: 0 0 24px; }
+.by { margin: 0; }
+.abs { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--ink); }
+.abs p { margin: 8px 0 0; }
+.kw { margin-top: 18px; }
+.sec { position: relative; margin-top: 56px; }
+h2 { font-size: var(--r); margin: 0 0 10px; padding-top: 14px; border-top: 1px solid var(--ink); }
+h3 { font-size: var(--r); margin: 28px 0 6px; }
+h2 .n, h3 .n { position: absolute; left: 0; width: calc(var(--mar) - var(--g)); font: 400 var(--s) / calc(var(--r) * var(--lh)) var(--mono); }
+h3 .n { margin-top: 0; }
+p { margin: 0 0 12px; hyphens: auto; }
+p + p { text-indent: 0; }
+ul, ol { margin: 0 0 12px; padding-left: 1.2em; }
+li { margin: 0 0 6px; }
+q { quotes: '“' '”' '‘' '’'; }
+code, .m { font-family: var(--mono); font-size: 0.86em; }
+.tbl { margin: 20px calc(-1 * var(--mar) / 2) 24px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: var(--s); line-height: 1.45; }
+caption { caption-side: top; text-align: left; font: 400 var(--s) / 1.5 var(--mono); padding-bottom: 8px; }
+th, td { text-align: left; vertical-align: top; padding: 6px 10px 6px 0; border-top: 1px solid var(--ink); }
+thead th { font-family: var(--mono); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+figure { margin: 28px calc(-1 * var(--mar) / 2) 28px; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--ink); background: var(--ink); }
+figcaption { font: 400 var(--s) / 1.5 var(--mono); margin-top: 8px; }
+.row { display: grid; gap: 12px; align-items: end; }
+.row.three { grid-template-columns: 1.6fr 0.7fr 0.48fr; }
+.row.five { grid-template-columns: repeat(5, 1fr); }
+.row.two { grid-template-columns: 1fr 1fr; }
+svg.dia { display: block; width: 100%; height: auto; border: 1px solid var(--ink); }
+svg.dia text { font: 400 11px var(--mono); fill: var(--ink); }
+svg.dia .t { font: 400 13px var(--sans); }
+svg.dia rect, svg.dia path, svg.dia line { fill: none; stroke: var(--ink); stroke-width: 1; }
+svg.dia .lease { stroke: var(--red); }
+svg.dia text.lease { fill: var(--red); stroke: none; }
+.box { border: 1px solid var(--ink); padding: 14px 16px; margin: 20px 0; }
+.box p:last-child { margin-bottom: 0; }
+.refs ol { padding-left: 2em; font-size: var(--s); line-height: 1.5; }
+.refs li { margin-bottom: 8px; }
+.notes { font-size: var(--s); }
+sup { font: 400 var(--s) / 0 var(--mono); }
+@media (max-width: 760px) {
+  :root { --mar: 0px; --r: 16px; --t: 26px; }
+  h2 .n, h3 .n { position: static; display: block; width: auto; }
+  .tbl, figure { margin-left: 0; margin-right: 0; }
+  .row.three, .row.five { grid-template-columns: repeat(2, 1fr); }
+}
+@media print {
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  :root { --mar: 0px; --r: 10pt; --s: 7.5pt; --t: 20pt; --col: 100%; }
+  html, body { background: #fff; }
+  .page { max-width: none; padding: 0; }
+  .bar { margin-bottom: 24pt; }
+  h2 .n, h3 .n { position: static; display: inline-block; width: 3.4em; }
+  .tbl, figure { margin-left: 0; margin-right: 0; break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+  .sec { margin-top: 20pt; }
+  a { text-decoration: none; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+<header class="bar"><span>Working paper · Draft 0.1 · November 2026</span><a href="../../?s=kuroko">KUROKO 01, the case ↗</a></header>
+
+<section class="head">
+<p class="k">KUROKO 01 · Studio B</p>
+<h1>An evidence-bounded studio of language-model agents for research, design and engineering</h1>
+<p class="sub">System description, delegation record and five applications</p>
+<p class="by">Braz De Pina</p>
+<p class="k">brazdepina.com</p>
+</section>
+
+<section class="abs">
+<p class="k">Abstract</p>
+<p>Coding agents built on large language models now turn a sentence into running software, but in my own use they did it generically and described it optimistically. An audit of twenty-two applications made with an early version of my system found brand directions that never became code, one tint per app, one layout template repeated across products, and verification that measured compliance rather than resemblance. This paper describes Studio B, presented publicly as KUROKO 01: a personal studio of agents written entirely as text and run on a commercial code-editor agent. One master directs, integrates and alone writes project state; nineteen specialists receive bounded work packages with explicit read and write scopes, acceptance conditions and a gate, and return a status, evidence, tests and limitations. A design layer (a canon of twelve laws, twenty-two lineages, four archetypes, a library of navigation mechanisms and a ladder of ambition) addresses genericness. An evidence policy keeps build, rendered approval, simulator, device and design-tool claims apart. I report how the system was built (from a single prompt to version 2.10 in three days), a record of 220 delegations across twelve missions (126 timed; median 15.6 minutes), a ledger of capabilities (27 of 45 verified), and five applications built or carried forward with it, none yet tested on a physical device. I discuss what the contracts made inspectable, what the records cannot show, notably which model actually ran and how the work compares with a baseline, and the design of a public presentation that separates a model of the system from observations of it.</p>
+<p class="kw k">Keywords: language-model agents · multi-agent orchestration · design systems · evidence · human–AI collaboration · research through design</p>
+</section>
+
+<section class="sec" id="intro">
+<h2><span class="n">1</span>Introduction</h2>
+<p>A designer who asks an agent in a code editor for an app now receives one. The interface compiles, the main flow runs, and the agent reports that the work is done and verified. What the designer receives less often is a product with a language of its own, or a report whose claims match what was actually observed. This paper is about both gaps, as they appeared in one practice.</p>
+<p>In September 2026 I wrote a master prompt for a personal studio of agents, to run inside Visual Studio Code through GitHub Copilot’s agent mode. Version 1.4 of it was used to make twenty-two applications across five workspaces. On 7 September they were audited, at my request, by reading their source, documents and captures. The findings, reported in Section 3, were blunt: written art direction never checked against code, two token files in twenty-two products, the system typeface at semantic sizes everywhere, colour reduced to one root tint, one navigation-and-form template copied into eleven places, and 140 contrast pairs proved for palettes that were never built. The one product with a language of its own had brought it from before the studio.</p>
+<p>The response was not a better prompt but a different structure. Studio B became a master with nineteen specialists, a written contract for every task, a method for design language with gates that cannot be skipped, and an explicit policy about what may be claimed. Its public presentation, a site called KUROKO 01, follows one request from a sentence to a running instrument and then plays five applications in use.</p>
+<p>The contributions of this paper are descriptive and documentary rather than experimental:</p>
+<ul>
+<li>an architecture for a studio of agents defined entirely in text and executed by an existing editor agent, with stateless workers, a single writer of state and a verified limit on concurrency (Section 4);</li>
+<li>a delegation contract that makes each piece of work inspectable: what it could read and write, what would make it pass, and what it returned as evidence, tests and limitations (Section 4.3);</li>
+<li>a design layer that treats genericness as a design problem with a method, and keeps its own measurements diagnostic (Section 4.5);</li>
+<li>an evidence policy, and a ledger that records what the installation has verified, what remains unknown and what is unavailable (Section 4.7);</li>
+<li>a record of the system in use: 220 delegations over twelve missions and five applications, with their checks and their limits (Sections 5 and 6);</li>
+<li>a presentation that discloses which of its diagrams are a model and which readings are observations (Section 7).</li>
+</ul>
+<p>The work is a single practitioner’s system, and the evidence comes from its own records. Section 9 treats that as the central threat to validity.</p>
+</section>
+
+<section class="sec" id="related">
+<h2><span class="n">2</span>Background</h2>
+<p><b>Agents and roles.</b> Language models that interleave reasoning with actions <a href="#r-yao">[14]</a>, revise their work from verbal feedback <a href="#r-shinn">[11]</a> and keep memories they reflect on <a href="#r-7">[7]</a> made tool-using agents practical. Several frameworks then distributed software work across roles. ChatDev organises agents as a virtual company that converses through phases of design, coding and testing <a href="#r-qian">[9]</a>; MetaGPT encodes standard operating procedures and structured documents passed between role-specialised agents <a href="#r-hong">[4]</a>; AutoGen offers a general substrate for conversations among agents <a href="#r-wu">[13]</a>. Studio B differs in three respects. Its workers do not converse: each receives one package and returns one result to the master. Its unit of exchange is a contract with read and write scopes rather than a dialogue. And it adds no runtime of its own; it is text interpreted by an agent the user already has.</p>
+<p><b>Evaluation.</b> Benchmarks such as SWE-bench measure whether an agent resolves real issues against tests <a href="#r-jimenez">[6]</a>. They do not address whether a product has a considered visual language, or whether an agent’s claims about its own work are supported. Studio B’s evidence policy is aimed at the second question within a practice, not at a benchmark.</p>
+<p><b>Design knowledge.</b> The design layer draws on a modernist tradition that the studio cites by name: the grid as an instrument of order <a href="#r-mb">[8]</a>, the Basel school’s manual of form <a href="#r-5">[5]</a>, Rams’s principles, Aicher’s systems, Teenage Engineering’s instruments. It treats them as principles to translate rather than identities to copy. The posture toward practice follows Schön’s reflective practitioner <a href="#r-schon">[10]</a>: the critic reads the rendered result before the brief, and decisions can be reopened by what a new screen reveals.</p>
+<p><b>Method.</b> Methodologically, this is research through design <a href="#r-zimmerman">[15]</a>, in the sense that designerly knowledge resides in the making <a href="#r-1">[1]</a>: here, a system and five products made with it, and the account of their making.</p>
+</section>
+
+<section class="sec" id="audit">
+<h2><span class="n">3</span>The problem, as audited</h2>
+<p>The audit of version 1.4 read source, studio documents and captures across five workspaces. Table 1 gives its findings in the audit’s own terms.</p>
+<div class="tbl"><table>
+<caption>Table 1. Audit of twenty-two products made with version 1.4, 7 September 2026</caption>
+<thead><tr><th>Finding</th><th>Evidence recorded</th></tr></thead>
+<tbody>
+<tr><td>Art direction written but never checked against code</td><td>A visual-system document claimed five token files; four did not exist, and four of five apps had no Swift code at all.</td></tr>
+<tr><td>Brand direction never became tokens</td><td>Two token files in twenty-two products.</td></tr>
+<tr><td>Typography at platform defaults</td><td>No bundled font in any project; ten non-default font calls in 4,144 lines of Swift; no display size in any type scale.</td></tr>
+<tr><td>Colour as one root tint</td><td>One <code>.tint()</code> per app; the same teal literal in two apps; amber required by four briefs and absent from source.</td></tr>
+<tr><td>One layout template</td><td>A navigation stack over a list, a sheet over a form, at eleven identical sites in five apps.</td></tr>
+<tr><td>Verification of compliance, not resemblance</td><td>140 contrast pairs proved for palettes never built; captures named <code>*-verified.png</code>.</td></tr>
+<tr><td>The one distinct product was inherited</td><td>Tally had its own brand seed, spacing law and type ramp before the studio.</td></tr>
+</tbody></table></div>
+<p>The audit located the cause in the corpus itself: specialists of about two kilobytes each, made of process and evidence rules with no design method, no repertoire and no exemplars; a default toward flat surfaces with no procedure for distinction; references named without principles. Two failures follow, and they are different. One is aesthetic: the output converged on one neutral middle. The other is epistemic: documents and reports asserted things the code did not contain. The rest of the system answers both.</p>
+</section>
+
+<section class="sec" id="system">
+<h2><span class="n">4</span>Studio B</h2>
+<h3><span class="n">4.1</span>Deployment and activation</h3>
+<p>Studio B is installed in a user profile of Visual Studio Code and runs through GitHub Copilot’s agent mode <a href="#r-2">[2]</a>. It consists of twenty-two native files, 2,106 lines in all (twenty agent definitions, a router instruction and a prompt), in the editor’s mechanism for custom agents <a href="#r-3">[3]</a>, and a base of 16,662 lines of Markdown: a constitution, contracts, playbooks, knowledge, templates and memory. A personal instruction attached to every chat loads the master’s body when a message begins with one of its names, <span class="m">Studio B</span>, <span class="m">StudioB</span> or two variants; the master can also be chosen directly. The installation states plainly that this is not a deterministic command: the prefix does not change the default agent or the model, and specialists inherit the model of the caller. Which model actually executed a task is recorded as unknown.</p>
+<p>The studio grew quickly (Table 2). The first master prompts, versions 1.3 and 1.4, are dated 7 September 2026; the audit and version 2.0 came the same day; by 9 September the system had reached version 2.10, which the public presentation describes.</p>
+<div class="tbl"><table>
+<caption>Table 2. Versions, from the installation’s upgrade records</caption>
+<thead><tr><th>Version</th><th>Date</th><th>Change</th></tr></thead>
+<tbody>
+<tr><td>1.3, 1.4</td><td>7 Sep 2026</td><td>A master prompt in twenty-three sections; fourteen specialists in the portable 1.4 package.</td></tr>
+<tr><td>2.0</td><td>7 Sep</td><td>After the audit: twenty-two design lineages and five gates.</td></tr>
+<tr><td>2.5</td><td>7 Sep</td><td>A canon of taste drawn from twenty-two reference images; B Naming. Portable package: fifteen specialists.</td></tr>
+<tr><td>2.6</td><td>7 Sep</td><td>A ladder of ambition; B Type and B Grid.</td></tr>
+<tr><td>2.7</td><td>8 Sep</td><td>An archetype layer, Avant first; B Navigation.</td></tr>
+<tr><td>2.8</td><td>8 Sep</td><td>A second archetype, Expressive; a library of twenty navigation mechanisms.</td></tr>
+<tr><td>2.9</td><td>8 Sep</td><td>Full-bleed colour; the master made creative director; B Memory added.</td></tr>
+<tr><td>2.10</td><td>8–9 Sep</td><td>A Classic archetype and a compact execution route.</td></tr>
+<tr><td>—</td><td>16 Sep</td><td>An experimental Physical archetype.</td></tr>
+</tbody></table></div>
+
+<h3><span class="n">4.2</span>Roles</h3>
+<p>The master is <q>the accountable studio coordinator and acting creative director</q>. It may delegate only to the nineteen named specialists, never to itself or to unrelated agents. It personally reviews four things, the idea, the experience, the rendered visual and the integrated delivery, and records each as approve, revise, reject or blocked. It is the only writer of the portfolio and task state. Table 3 lists the specialists.</p>
+<div class="tbl"><table>
+<caption>Table 3. The nineteen specialists of version 2.10</caption>
+<thead><tr><th>Specialist</th><th>Responsibility</th><th>Leaves</th></tr></thead>
+<tbody>
+<tr><td>Radar</td><td>Research the opportunity; compare the best existing alternative; gather evidence for or against.</td><td>Research dossier</td></tr>
+<tr><td>Product</td><td>Audience, scope and acceptance criteria for the first version.</td><td>Product brief</td></tr>
+<tr><td>Naming</td><td>A designation: one Japanese word with a philosophy, and a number with a reason.</td><td>Name record</td></tr>
+<tr><td>Brand</td><td>Thesis, lineage and positioning; proposals only, the master writes the register.</td><td>Thesis</td></tr>
+<tr><td>Experience</td><td>Interaction map, flows, states and recovery; lo-fi skeletons.</td><td>Interaction map</td></tr>
+<tr><td>Navigation</td><td>The navigation mechanism, operable before hi-fi, with keyboard, switch and reduced-motion access.</td><td>Mechanism</td></tr>
+<tr><td>Content</td><td>Interface copy bound to state; accessible labels.</td><td>Strings</td></tr>
+<tr><td>Visual</td><td>Art direction; the only writer of the language sheet and the token file.</td><td>Design language</td></tr>
+<tr><td>Type</td><td>Font roles; a census of the rendered type.</td><td>Type census</td></tr>
+<tr><td>Grid</td><td>Spacing units and alignment; a census of rendered edges and gaps.</td><td>Grid census</td></tr>
+<tr><td>Systems</td><td>Tokens, components, catalogue; an editable design-tool package.</td><td>Components</td></tr>
+<tr><td>Motion</td><td>Transitions and feedback, with a complete reduced-motion alternative.</td><td>Motion behaviour</td></tr>
+<tr><td>Build</td><td>Code, persistence, integrations, native targets; holds the build lease.</td><td>Running software</td></tr>
+<tr><td>Quality</td><td>Function, data integrity, accessibility, builds; can block a “verified” claim.</td><td>Verification evidence</td></tr>
+<tr><td>Critic</td><td>Independent critique of the rendered interface; a cold read before the brief.</td><td>Critique</td></tr>
+<tr><td>Organizer</td><td>Project directories, artifact destinations, delivery indexes.</td><td>Project map</td></tr>
+<tr><td>Production</td><td>Dependencies, ownership, checkpoints; proposes state changes only.</td><td>Checkpoint</td></tr>
+<tr><td>Router</td><td>Complexity and model routing; records the environment when it can be verified.</td><td>Route</td></tr>
+<tr><td>Memory</td><td>Reviews the user turns it is given and proposes learning; read-only.</td><td>Learning proposal</td></tr>
+</tbody></table></div>
+
+<h3><span class="n">4.3</span>The delegation contract</h3>
+<p>Every delegation is a written package and a written return, specified in YAML in the installation’s contract (Appendix A). The package names the objective, the inputs, the constraints, the dependencies, what may be read, what may be written exclusively, the observable conditions that make the task pass, the destinations of its output, the gate it serves, the archetype and tempo of the mission, the ambition rung, the sections of the language sheet it owns, the fidelity level, a snapshot of the lineage register, the overrides it may still spend, and whether it holds the build lease. The return names its status, the observed result, the files actually changed, the evidence, the decisions, each test with its command, result and evidence, the limitations, the next step, and a proposed change to central state, which only the master may apply.</p>
+<p>Three rules give the contract its force. A worker that cannot meet its acceptance conditions returns <span class="m">blocked</span>; it does not lower the bar. A missing write scope means read-only analysis, never inferred authority. And a missing response does not prove that nothing happened: the master reconciles files, effects and processes before retrying.</p>
+
+<figure>
+<svg class="dia" viewBox="0 0 900 440" role="img" aria-labelledby="f1t">
+<title id="f1t">The delegation loop: a request reaches the master, which sends bounded packages to at most three stateless specialists, one of them holding the build lease; their returns come back to the master, which verifies, integrates, reviews and alone writes central state. B Memory proposes learning that the master approves, revises, rejects or defers.</title>
+<rect x="16" y="186" width="120" height="58"/><text class="t" x="28" y="210">Request</text><text x="28" y="230">one user turn</text>
+<path d="M136 215 H176"/><path d="M170 211 L176 215 L170 219"/>
+<rect x="176" y="150" width="240" height="130"/><text class="t" x="190" y="174">Master</text>
+<text x="190" y="196">routes; writes packages</text><text x="190" y="214">verifies evidence; integrates</text><text x="190" y="232">reviews idea, UX, visual,</text><text x="190" y="250">delivery: approve · revise ·</text><text x="190" y="268">reject · blocked</text>
+<rect x="176" y="20" width="240" height="74"/><text class="t" x="190" y="44">B Memory</text><text x="190" y="64">proposes from given turns</text><text x="190" y="82">read-only; no listener</text>
+<path d="M296 94 V150"/><path d="M292 144 L296 150 L300 144"/>
+<path d="M416 215 H500 M500 87 V343"/><text x="424" y="207">package</text>
+<path d="M500 87 H640"/><path d="M634 83 L640 87 L634 91"/>
+<path d="M500 215 H640"/><path d="M634 211 L640 215 L634 219"/>
+<path d="M500 343 H640"/><path d="M634 339 L640 343 L634 347"/>
+<text x="640" y="40">≤ 3 at once · stateless · no nesting</text>
+<rect x="640" y="56" width="190" height="62" class="lease"/><text class="t" x="654" y="80">Specialist</text><text x="654" y="100" class="lease">holds the build lease</text>
+<rect x="640" y="184" width="190" height="62"/><text class="t" x="654" y="208">Specialist</text><text x="654" y="228">writes only its scope</text>
+<rect x="640" y="312" width="190" height="62"/><text class="t" x="654" y="336">Specialist</text><text x="654" y="356">writes only its scope</text>
+<path d="M830 87 H866 M830 215 H866 M830 343 H866 M866 87 V410 H356 V280"/><path d="M352 286 L356 280 L360 286"/><text x="560" y="402">return</text>
+<rect x="16" y="330" width="150" height="74"/><text class="t" x="28" y="354">Central state</text><text x="28" y="374">portfolio · tasks</text><text x="28" y="392">timing · checkpoints</text>
+<path d="M236 280 V367 H166"/><path d="M172 363 L166 367 L172 371"/>
+</svg>
+<figcaption>Fig. 1. The delegation loop. A package carries the objective, the read and write scopes, the acceptance conditions, the gate and the lease; a return carries the status, the files changed, evidence, tests, limitations and a proposed change of state. Workers never speak to one another, and only the master writes central state. The lease is drawn in red because it is the one scarce thing.</figcaption>
+</figure>
+
+<h3><span class="n">4.4</span>Execution</h3>
+<p>Workers run through the editor’s native sub-agent call. They are stateless, cannot call other agents and cannot receive live messages. Concurrency was established by a probe on 8 September 2026: two calls issued in one tool block ran at the same time. The same probe found a hazard, that concurrent workers share one terminal, so their command output, working directory and environment can cross and a shared simulator can photograph another session’s app. The response was a rule rather than a workaround: at most three workers at once, and at most one per batch may hold the build, the simulator or the terminal. The master’s own reviews, the critic and quality are never batched. The ceiling above three workers is recorded as unmeasured.</p>
+<p>Work follows a structure track and five gates. Experience delivers an interaction map and lo-fi skeletons on a deliberately neutral scaffold; Navigation chooses a mechanism and builds it, operable, on the same scaffold, before any styling. Gate 1 fixes a lineage and a one-sentence thesis; Gate 2 a language sheet; Gate 3 tokens, fonts and the grid as code, in one file written in a fixed order; Gate 4 a specimen of the most demanding screen, measured by type and grid censuses and read by the critic, cold, before the brief; Gate 5 propagates the language screen by screen. A mission’s tempo, sprint, standard or deep, bounds its breadth but never these steps, and anything cut by tempo is reported as cut, not done.</p>
+
+<h3><span class="n">4.5</span>The design layer</h3>
+<p>The answer to genericness is an accent, not a uniform. A canon of taste, extracted from reference boards, sets twelve laws: colour as a field, never a tint; one dominant element per unit of composition; small, demoted labels; headers of two lines at one size; letters, numerals and arrows as the glyph system; geometry as the signature; one radius family; hairlines and bars as dividers; no shadows, gradients or translucency by default; controls as strokes and fills of one shape; microcopy bound to state; the screen as a composition rather than a platform list. A product may override at most two laws, each with a reason, a replacement, an accessibility proof and a capture.</p>
+<p>Twenty-two lineages translate references, among them Müller-Brockmann, Aicher, Rams, Hara, Crouwel, Memphis, Tufte and Teenage Engineering, into type, colour, grid, shape, density, motion and candidate signatures. Four archetypes sharpen the accent for families of products: Avant, the default, Expressive, Classic and an experimental Physical. Twenty navigation mechanisms make navigation a designed object; platform chrome is never the visible navigation. A ladder of ambition, from rung 0, a utility clone that is never proposed, to rung 4, applies five tests before any idea is scored: capability, best alternative, substance without styling, the hard core and a falsifier. Names are designations: one Japanese word with a philosophy and a number with a reason.</p>
+<p>The layer is careful about its own measurements. Fifteen anti-generic markers and the taste axes are diagnostic only; <q>no score is ever a target</q>. Hard gates are limited to functionality, accessibility measured against the web’s guidelines <a href="#r-12">[12]</a> and their platform equivalents, fidelity, a names-stripped line-up of the portfolio, severe genericness, construction checks, navigation proof and the master’s approval, and <q>technical compliance is necessary, not creative approval</q>.</p>
+
+<h3><span class="n">4.6</span>Memory</h3>
+<p>Memory is <q>a turn-bound workflow, not a daemon</q>. The master queues each user turn and, at a gate, checkpoint or delivery, gives B Memory only the part not yet reviewed. B Memory proposes; the master records approve, revise, reject or defer. An explicit studio-wide instruction may become a rule at once. An inferred rule needs three independent decision contexts across at least two products. At the time of inspection the learning store was at revision 16, with fifteen sources, twenty-two observations, twelve candidates and eight active rules, some scoped to a single product. Whether the per-turn cycle works in a fresh chat is still recorded as unknown.</p>
+
+<h3><span class="n">4.7</span>Evidence</h3>
+<p>The fifth of the constitution’s ten principles is the hinge of the system: <q>Nothing is claimed that was not rendered and seen. Captures are opened and described; unseen states are <span class="m">not_run</span>; a compile, an HTTP 200 or a screenshot never interpreted proves nothing.</q> From it follow separations that the reports must keep. A successful build is not a product approval. Simulator evidence is not physical-device evidence. A locally generated design-tool package is not a verified import: four fields record it, package generated, local validation, import and parity. A diagnostic result names its surface and is not a creative approval. And the master must <q>never narrate parallel agents that did not run</q>.</p>
+<p>The installation applies the same policy to itself in a ledger of forty-five capabilities (Appendix B): twenty-seven verified, thirteen unknown, five unavailable. Among the verified are native delegation, the concurrency limit, the shared-terminal hazard, file persistence and a checkpoint round trip. Among the unknown are persistence across an editor restart, whether a fresh chat completes its status, the novelty of thirty real research sessions, and the identity of the model that executed a task, which the ledger forbids inferring from an agent’s self-report or from the requested parameter. A static validation of 17 September 2026 passed 1,087 checks over 176 managed files and 788 local links.</p>
+</section>
+
+<section class="sec" id="record">
+<h2><span class="n">5</span>The record of delegations</h2>
+<p>Each mission keeps a timing file in which the master stamps every delegation with its role, gate, batch and start and end times. Across twenty workspaces holding studio state, fourteen timing files exist and twelve contain rows. Together they record 220 delegations; 126 carry both times. Their durations have a median of 15.6 minutes (interquartile range 9.5 to 29.6) and a maximum of 1.4 hours. The rows name 105 parallel batches, of which 69 ran more than one worker.</p>
+<div class="tbl"><table>
+<caption>Table 4. Delegations by specialist, all missions. Median of the timed rows, in minutes</caption>
+<thead><tr><th>Specialist</th><th class="r">Rows</th><th class="r">Timed</th><th class="r">Median</th><th>Specialist</th><th class="r">Rows</th><th class="r">Timed</th><th class="r">Median</th></tr></thead>
+<tbody>
+<tr><td>Visual</td><td class="r">27</td><td class="r">12</td><td class="r">24.9</td><td>Radar</td><td class="r">12</td><td class="r">9</td><td class="r">12.9</td></tr>
+<tr><td>Grid</td><td class="r">20</td><td class="r">9</td><td class="r">19.4</td><td>Product</td><td class="r">9</td><td class="r">6</td><td class="r">9.1</td></tr>
+<tr><td>Type</td><td class="r">19</td><td class="r">9</td><td class="r">19.4</td><td>Quality</td><td class="r">9</td><td class="r">6</td><td class="r">12.9</td></tr>
+<tr><td>Systems</td><td class="r">18</td><td class="r">14</td><td class="r">18.6</td><td>Naming</td><td class="r">8</td><td class="r">3</td><td class="r">10.2</td></tr>
+<tr><td>Critic</td><td class="r">18</td><td class="r">8</td><td class="r">10.2</td><td>Experience</td><td class="r">7</td><td class="r">3</td><td class="r">30.7</td></tr>
+<tr><td>Build</td><td class="r">17</td><td class="r">16</td><td class="r">24.2</td><td>Brand</td><td class="r">6</td><td class="r">3</td><td class="r">10.2</td></tr>
+<tr><td>Memory</td><td class="r">16</td><td class="r">6</td><td class="r">19.1</td><td>Content</td><td class="r">6</td><td class="r">3</td><td class="r">11.3</td></tr>
+<tr><td>Navigation</td><td class="r">14</td><td class="r">12</td><td class="r">15.2</td><td>Motion</td><td class="r">2</td><td class="r">1</td><td class="r">18.6</td></tr>
+<tr><td>Organizer</td><td class="r">12</td><td class="r">6</td><td class="r">5.3</td><td></td><td></td><td></td><td></td></tr>
+</tbody></table></div>
+<p>Three observations follow from the record. First, the work concentrates where the design layer put it: the visual language, type, grid and the component system account for 84 of 220 delegations, and Gate 5, propagation, is the largest single gate with 58. Second, 25 delegations are labelled repair, about one in nine, which says that the gates returned work. Third, two roles never appear as delegations, Production and Router; their responsibilities were carried out by the master, which the contract allows. The record also shows its own weakness: 94 of 220 rows lack a start or an end time. For the Kizami 16 mission, timing exists for 15 of 49 delegations. The instrumentation was specified before it was habit.</p>
+</section>
+
+<section class="sec" id="case">
+<h2><span class="n">6</span>Five applications</h2>
+<p>The public presentation shows five applications. Three were built with Studio B from the first line. Two existed before it; the presentation labels them as evolving with it. Table 5 summarises their records; Fig. 2 shows each in use.</p>
+<figure>
+<div class="row five">
+<img src="fig/app-kizami.jpg" alt="Kizami 16: a sixteen-step grid with a note selected and a piano keyboard below.">
+<img src="fig/app-yurumi.jpg" alt="Yurumi 01: a day in Lisbon replanned around a fixed booking.">
+<img src="fig/app-awase.jpg" alt="Awase 2: a field of particles positioned between pleasant and unpleasant, calm and charged.">
+<img src="fig/app-tally.jpg" alt="Tally: a demo purchase being recorded against a household budget.">
+<img src="fig/app-dos.jpg" alt="Dos: a reading session with a timer.">
+</div>
+<figcaption>Fig. 2. Frames from the recorded flows: Kizami 16, Yurumi 01, Awase 2, Tally, Dos. Native apps on an isolated simulator with synthetic fixtures; web apps in clean browser contexts with demo data.</figcaption>
+</figure>
+<div class="tbl"><table>
+<caption>Table 5. The applications, from their mission records</caption>
+<thead><tr><th>App</th><th>What it does</th><th>Origin and platform</th><th>Mission</th><th>Checks on record</th><th>Not yet shown</th></tr></thead>
+<tbody>
+<tr><td>Kizami 16</td><td>A four-track, sixteen-step sequencer; compositions saved by name.</td><td>Built with the studio. Native iOS, SwiftUI, AVFoundation.</td><td>9 Sep 2026; Avant; standard; 49 delegations in 19 batches.</td><td>109 core checks and 43 on the editor, on the simulator.</td><td>Recording on a physical iPhone; user acceptance.</td></tr>
+<tr><td>Yurumi 01</td><td>Replans a day around a booking that cannot move; apply and undo.</td><td>Built with the studio. Native iOS, SwiftUI.</td><td>9 Sep; Expressive; standard; 45 delegations in 24 batches.</td><td>66 page-navigation assertions; native checks with negative controls.</td><td>Physical device; commercial clearance of the name; live data.</td></tr>
+<tr><td>Awase 2</td><td>A private journal of feelings, placed in a particle field and refined.</td><td>Built with the studio. Native iOS, SwiftUI, SpriteKit.</td><td>8–9 Sep; Expressive; 10 delegations.</td><td>Eight native checks and four source-contract checks.</td><td>Physical device. The working name did not pass the naming rule.</td></tr>
+<tr><td>Tally</td><td>Household spending against a budget.</td><td>Existing app. React, Vite, Capacitor 8.</td><td>7 Sep: <q>finish this app without breaking what the app is</q>.</td><td>Delivered as simulator-verified on an iPhone 17e simulator; not release-ready.</td><td>Physical device; production banking integration, by design.</td></tr>
+<tr><td>Dos</td><td>A reading pace and a place kept: chapters, timer, pages, plan.</td><td>Existing web app. React 19 PWA, Capacitor.</td><td>No studio state found in its repository.</td><td>The recorded session verifies progress 711 to 764 and a kept note.</td><td>Any record of the studio’s part.</td></tr>
+</tbody></table></div>
+<h3><span class="n">6.1</span>From a request to an instrument</h3>
+<p>Kizami 16 shows the path in full. The original request, written in Portuguese, asked for a native iOS app made <q>really with Xcode</q>: a portable studio for recording and composition, <q>like a GarageBand, but very well designed in our Avant archetype</q>, with something of Teenage Engineering, and with Studio B in command. The mission turned this into an objective (one native portable recording and composition studio with an Avant instrument language), a first release (four synchronised tracks, step composition for drums, bass and synth, microphone recording, levels and mute, local persistence, WAV export), explicit exclusions (plugins, cloud collaboration, a linear timeline, App Store publication) and nine acceptance criteria, among them that an edited sequence changes the resulting audio samples, that a saved project survives relaunch, and that an exported mix is a valid, non-silent WAV.</p>
+<p>B Naming proposed Kizami 16 as a working designation, joining marks in time to the sixteen sixteenth notes of a bar in four, and recorded that commercial approval was not granted. The lineage is Teenage Engineering with Müller-Brockmann’s temporal alignment. The delivered prototype passed its simulator checks. Its status remains blocked on one item: <q>physical recording verification required before verified recording-MVP status</q>. The record does not round this up.</p>
+<h3><span class="n">6.2</span>A reverted direction</h3>
+<p>Tally is the clearest instance of human direction. The studio’s first mission was to finish the app without redesigning its identity. A later mission proposed a home redesigned in the Avant accent; it was reverted when I rejected it. Under the learning protocol, a rejection reopens only the affected decision and gate. The canon is the studio’s default, and the person who commissions the work remains its judge.</p>
+</section>
+
+<section class="sec" id="site">
+<h2><span class="n">7</span>The presentation</h2>
+<p>KUROKO 01 is a single page that follows the Kizami request through six scenes, Signal, Prompt, System, Object, In use and Unfinished. Its scenes are written in viewport heights, so the page keeps its proportion on every device (Table 6). Each scene holds the screen while the story moves inside it: the request types itself, its phrases travel into three drawings, the task graph runs, the instrument assembles and the five films play.</p>
+<div class="tbl"><table>
+<caption>Table 6. The page measured at three viewports</caption>
+<thead><tr><th>Viewport</th><th class="r">Width × height</th><th class="r">Page height</th><th class="r">Screens</th></tr></thead>
+<tbody>
+<tr><td>Desk</td><td class="r">1440 × 900</td><td class="r">13,998</td><td class="r">15.55</td></tr>
+<tr><td>Tablet</td><td class="r">834 × 1194</td><td class="r">18,614</td><td class="r">15.59</td></tr>
+<tr><td>iPhone</td><td class="r">393 × 852</td><td class="r">13,252</td><td class="r">15.55</td></tr>
+</tbody></table></div>
+<figure>
+<div class="row three">
+<img src="fig/site-desk.jpg" alt="The System scene on a desk: nineteen specialists as a graph, building Kizami 16.">
+<img src="fig/site-tab.jpg" alt="The same scene on a tablet.">
+<img src="fig/site-phone.jpg" alt="The same scene on an iPhone.">
+</div>
+<figcaption>Fig. 3. The System scene at the same moment of the same film, on a desk, a tablet and an iPhone.</figcaption>
+</figure>
+<p>The page is explicit about what it is. Its graph of nineteen specialists is <q>an authored dependency model</q> of documented responsibilities, <q>not an extracted native-agent execution log</q>. Its six lanes, Route, Define, Structure, Resolve, Prove and Retain, are the page’s reading of the roles; the studio itself works in a structure track, five gates and four reviews. What lights the boxes is real: a scheduler selects the tasks whose dependencies are complete, up to the chosen capacity, and the inspector shows that function’s own source as it runs (Fig. 4). Viewport size, element bounds and semantics, and the films’ playhead and frame are actual browser observations. A switch opens an AI version of the page, its elements as boxes with their tags, real bounds and labels as bytes, with the model’s internals marked unavailable. There are no live AI calls and no tracking. The repository holds 66 tests; its 21 unit tests pass as of 17 November 2026.</p>
+<figure>
+<div class="row two">
+<img src="fig/graph.jpg" alt="The task graph: four of nineteen tasks complete, Brand and Naming active.">
+<img src="fig/inspect.jpg" alt="The inspector: tick, running and artifacts, the executed readyTasks source and the selected contract.">
+</div>
+<figcaption>Fig. 4. Left, the System scene with four of nineteen tasks complete. Right, Inspect: the task’s contract and the executed source of the scheduler that selects it.</figcaption>
+</figure>
+<p>The films of the applications are recordings, not reconstructions: each app operated through its main flow on an isolated simulator or a clean browser, with synthetic data, the source hashes kept in a manifest. For the portfolio case that accompanies this paper, the page itself was filmed scrolling at each viewport frame by frame, with the page’s clock held and advanced one frame at a time, so its own animations run at their real pace.</p>
+</section>
+
+<section class="sec" id="discussion">
+<h2><span class="n">8</span>Discussion</h2>
+<p><b>What the contracts made visible.</b> The audit could only say what was missing after the fact. The contract makes each claim answerable while the work is happening: a package says what would make it pass, and a return says what was observed, with the command that observed it. The same structure made the shared-terminal hazard findable, because two workers writing to the same shell is visible only when each return must account for its own effects.</p>
+<p><b>Constraint as method.</b> The design layer turned taste into procedure: a lineage and a thesis before tokens, tokens in code before screens, a specimen measured before propagation. It also refused to let measurement become the goal. The canon’s laws are hard; its markers are only diagnostic; the master may reject work with clean metrics and must not demand novelty from work that serves its purpose. Whether this produces better products than the 1.4 corpus is a claim the record supports only partly: the later products carry token files, bundled fonts, specimens and censuses, which the earlier ones did not, but no blind comparison has been made.</p>
+<p><b>Honesty as a feature of the interface.</b> The site carries the policy into presentation. It labels its example prompt as condensed from a mission, its graph as a model, its films as recordings, and its status as unfinished. A presentation of an AI system can easily imply activity that is not happening; this one shows a scheduler that really runs and says that no agents are being called.</p>
+<p><b>Speed.</b> The system went from a prompt to version 2.10 in three days and produced native prototypes in about a day each. The installation itself records that there is no proven speed-up and no training of model weights. The delegation record measures effort per task, not productivity against an alternative.</p>
+</section>
+
+<section class="sec" id="threats">
+<h2><span class="n">9</span>Limitations and threats to validity</h2>
+<ul>
+<li><b>One practitioner.</b> The system was designed, used and judged by its author. The applications have not been validated with other people.</li>
+<li><b>Self-produced evidence.</b> Most evidence in this paper was written by the system about its own work: returns, checkpoints, censuses, timing. Where possible I report counts read from files and checks re-run, but the records are not independent observations.</li>
+<li><b>No baseline.</b> No comparison was made against the same briefs given to the editor agent without the studio, or to the 1.4 studio, under a blind reading.</li>
+<li><b>Unknown model.</b> The identity of the model that executed each task is unknown by design of the host and by the ledger’s own rule.</li>
+<li><b>Incomplete timing.</b> 94 of 220 delegations lack start or end times, and intervals of concurrent workers overlap, so durations cannot be summed into effort.</li>
+<li><b>Simulator only.</b> No application has evidence of testing on a physical device. Dos has no studio state in its repository, so the studio’s part in it is undocumented.</li>
+<li><b>Moving target.</b> The system changed nine times in three days; findings about one version may not hold for the next.</li>
+</ul>
+</section>
+
+<section class="sec" id="future">
+<h2><span class="n">10</span>Future work</h2>
+<p>The next steps follow from the limits: testing on physical devices, beginning with Kizami’s recording latency and microphone fidelity; validation with people outside the studio; complete timing, stamped by the host rather than by the master; a blind line-up comparing products made from the same briefs with and without the studio; and the open items of the ledger, among them persistence across a restart, the learning cycle in a fresh chat and a recorded concurrency probe above three workers.</p>
+</section>
+
+<section class="sec" id="conclusion">
+<h2><span class="n">11</span>Conclusion</h2>
+<p>Studio B is an attempt to make a studio of agents behave like a studio: roles with boundaries, a director who reviews, a method for design, and reports that say what was seen and what was not. Its most useful property may be the least visible one. In its records, unfinished things are allowed to remain unfinished, and they are named.</p>
+</section>
+
+<section class="sec notes" id="statement">
+<h2><span class="n">—</span>Data, sources and assistance</h2>
+<p>Sources, all inspected read-only on 17 November 2026: the installation and its upgrade records, contracts, playbooks, knowledge and capability ledger; the agent definitions in the editor’s user profile; the mission state and timing of twenty workspaces; the presentation’s source record of 10 September 2026 and its tests. Quotations are from those files; requests written in Portuguese are translated. Durations were computed from the start and end stamps of each timing file. This paper was drafted with the help of an AI assistant (Claude, by Anthropic) working from those records; the author is responsible for its claims.</p>
+</section>
+
+<section class="sec" id="appendix-a">
+<h2><span class="n">A</span>Appendix A. The delegation contract</h2>
+<div class="tbl"><table>
+<caption>Fields of the work package and of the result, from the installation’s contract</caption>
+<thead><tr><th>Package</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td class="m">task_id · project_id · role · objective · inputs · constraints · dependencies · read_scope · write_scope · acceptance · output_paths · resource_limit · gate · archetype · tempo · ambition_rung · sheet_sections_owned · fidelity_level · register_snapshot · override_budget_remaining · build_lease</td><td class="m">task_id · status (completed, partial, blocked) · result · changed_files · evidence · decisions · tests [command, result, evidence] · limitations · next_step · proposed_state_delta</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="sec" id="appendix-b">
+<h2><span class="n">B</span>Appendix B. The capability ledger</h2>
+<div class="tbl"><table>
+<caption>Forty-five capabilities, by status, with examples</caption>
+<thead><tr><th>Status</th><th class="r">Count</th><th>Examples</th></tr></thead>
+<tbody>
+<tr><td>Verified</td><td class="r">27</td><td>native delegation; custom-agent discovery; parallel-worker limit; shared-terminal hazard; personal file persistence; checkpoint round trip; B Memory invocation and calibration; prefix activation in a fresh chat, in another workspace, and a negative control</td></tr>
+<tr><td>Unknown</td><td class="r">13</td><td>executed model identity; restart persistence; fresh-chat status completion; learning cycle in a fresh chat; real research-session novelty; native build on a simulator from command presence alone; image interpretation; budget and quota</td></tr>
+<tr><td>Unavailable</td><td class="r">5</td><td>nested sub-agents; live worker messaging; an out-of-session executor; two command-line tools</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="sec refs" id="refs">
+<h2><span class="n">—</span>References</h2>
+<ol>
+<li id="r-1">Cross, N. 2006. <i>Designerly Ways of Knowing</i>. Springer.</li>
+<li id="r-2">GitHub. 2026. Copilot agent mode in Visual Studio Code. Product documentation.</li>
+<li id="r-3">Microsoft. 2026. Visual Studio Code documentation: custom agents, custom instructions and subagents.</li>
+<li id="r-hong">Hong, S. et al. 2024. MetaGPT: Meta programming for a multi-agent collaborative framework. <i>International Conference on Learning Representations (ICLR)</i>.</li>
+<li id="r-5">Hofmann, A. 1965. <i>Graphic Design Manual: Principles and Practice</i>. Niggli.</li>
+<li id="r-jimenez">Jimenez, C. E. et al. 2024. SWE-bench: Can language models resolve real-world GitHub issues? <i>ICLR</i>.</li>
+<li id="r-7">Park, J. S. et al. 2023. Generative agents: Interactive simulacra of human behavior. <i>ACM Symposium on User Interface Software and Technology (UIST)</i>.</li>
+<li id="r-mb">Müller-Brockmann, J. 1981. <i>Grid Systems in Graphic Design</i>. Niggli.</li>
+<li id="r-qian">Qian, C. et al. 2024. ChatDev: Communicative agents for software development. <i>Annual Meeting of the Association for Computational Linguistics (ACL)</i>.</li>
+<li id="r-schon">Schön, D. A. 1983. <i>The Reflective Practitioner: How Professionals Think in Action</i>. Basic Books.</li>
+<li id="r-shinn">Shinn, N. et al. 2023. Reflexion: Language agents with verbal reinforcement learning. <i>Advances in Neural Information Processing Systems (NeurIPS)</i>.</li>
+<li id="r-12">W3C. 2023. Web Content Accessibility Guidelines (WCAG) 2.2. W3C Recommendation.</li>
+<li id="r-wu">Wu, Q. et al. 2023. AutoGen: Enabling next-gen LLM applications via multi-agent conversation. arXiv:2308.08155.</li>
+<li id="r-yao">Yao, S. et al. 2023. ReAct: Synergizing reasoning and acting in language models. <i>ICLR</i>.</li>
+<li id="r-zimmerman">Zimmerman, J., Forlizzi, J. and Evenson, S. 2007. Research through design as a method for interaction design research in HCI. <i>ACM CHI Conference on Human Factors in Computing Systems</i>.</li>
+</ol>
+</section>
+</div>
+</body>
+</html>

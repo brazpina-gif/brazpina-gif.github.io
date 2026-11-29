@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <rect width="1600" height="900" fill="#e7e6e1"/>
+  <g fill="none" stroke="#141414" stroke-width="2">
+    <rect x="1" y="1" width="1598" height="898"/>
+    <path d="M0 0L1600 900M1600 0L0 900" stroke-opacity=".18"/>
+    <path d="M773 450H827M800 423V477"/>
+    <path d="M800 0V27M800 900V873M0 450H27M1600 450H1573"/>
+  </g>
+  <g font-family="'Geist Mono', ui-monospace, Menlo, Consolas, monospace" font-size="27" fill="#141414" letter-spacing="1.6">
+    <text x="41" y="68">FIG. — MOVING PLATE · POSTER</text>
+    <text x="41" y="105.8" fill-opacity=".55">1600 × 900 · REPLACE media/video-poster.svg</text>
+  </g>
+</svg>

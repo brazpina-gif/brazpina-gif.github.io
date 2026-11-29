@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en" data-platform="darwin" data-frozen=""><head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+    <title>Dotetsu</title>
+    <style>
+      /* Same plane as the app's ground (BRZ3D shell.css), so bar and app read as one surface. */
+      :root {
+        --bar: #0c0c0d;
+        --fg: rgb(255 255 255 / 0.92);
+        --fg-dim: rgb(255 255 255 / 0.42);
+        --hover: rgb(255 255 255 / 0.055);
+        --pressed: rgb(255 255 255 / 0.09);
+        --wash: rgb(255 255 255 / 0.055);
+        color-scheme: dark;
+      }
+      :root[data-theme="light"] {
+        --bar: #e7e7e9;
+        --fg: rgb(18 18 20 / 0.92);
+        --fg-dim: rgb(18 18 20 / 0.45);
+        --hover: rgb(20 20 24 / 0.05);
+        --pressed: rgb(20 20 24 / 0.08);
+        --wash: rgb(20 20 24 / 0.05);
+        color-scheme: light;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bar);
+        overflow: hidden;
+        font: 12px/1 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+        color: var(--fg);
+        user-select: none;
+        transition: background-color 200ms linear, color 200ms linear;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 36px;
+        padding-inline: 6px 150px;
+        box-sizing: border-box;
+        -webkit-app-region: drag;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding-inline: 8px 6px;
+        font-weight: 600;
+        font-size: 12px;
+        letter-spacing: 0.01em;
+      }
+      .brand img {
+        display: block;
+        width: 16px;
+        height: 16px;
+      }
+      :root[data-theme="light"] .brand img {
+        filter: invert(1);
+      }
+      nav {
+        display: flex;
+        gap: 2px;
+        -webkit-app-region: no-drag;
+      }
+      nav button {
+        height: 26px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--fg);
+        font: inherit;
+        cursor: default;
+        transition: background-color 120ms linear;
+      }
+      nav button:hover,
+      nav button[aria-expanded="true"] {
+        background: var(--hover);
+      }
+      nav button:focus-visible {
+        outline: 2px solid var(--fg);
+        outline-offset: -2px;
+      }
+      nav button:active {
+        background: var(--pressed);
+      }
+      .title {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-align: center;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        color: var(--fg-dim);
+      }
+      /* macOS, as Blender and Cinema 4D have it: the window buttons and the title on the top row, the brand
+         and the menus on the row under it. The brand fills the rail's column (52 px), centred on its icons
+         like the red button above it; the menus start where the project pill and the islands do (x 52),
+         their first label's text on the project name's (12 px in). Full screen hides the buttons and takes
+         their row away. */
+      :root[data-platform="darwin"] body {
+        -webkit-app-region: drag;
+      }
+      :root[data-platform="darwin"] .bar {
+        gap: 0;
+        height: 32px;
+        margin-top: 32px;
+        padding-inline: 0 8px;
+      }
+      :root[data-platform="darwin"][data-fullscreen] .bar {
+        margin-top: 0;
+      }
+      :root[data-platform="darwin"] .brand {
+        justify-content: center;
+        width: 52px;
+        padding: 0;
+      }
+      :root[data-platform="darwin"] nav {
+        gap: 0;
+      }
+      :root[data-platform="darwin"] nav button {
+        padding: 0 12px;
+      }
+      :root[data-platform="darwin"] .title {
+        position: fixed;
+        inset: 0 0 auto;
+        height: 32px;
+        line-height: 32px;
+        /* Clear of the window buttons on both sides, so the title stays on the window's centre. */
+        padding-inline: 88px;
+      }
+      :root[data-platform="darwin"][data-fullscreen] .title {
+        display: none;
+      }
+    </style>
+  <style>.brz-app select::picker-icon, .brz-app details>summary:not(.brz-section-title):not(:has(svg)):before { content: ""; display: inline-block; width: 10px; height: 10px; background-color: var(--ink-3); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 3.5 5 7l3.5-3.5' fill='none' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E") center / 10px 10px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 3.5 5 7l3.5-3.5' fill='none' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E") center / 10px 10px no-repeat; }
+.brz-app details>summary:not(.brz-section-title):not(:has(svg)):before { transform: rotate(-90deg); }
+.brz-app details[open]>summary:not(.brz-section-title):not(:has(svg)):before { transform: none; }</style></head>
+  <body>
+    <div class="bar">
+      <div class="brand" title="Dotetsu 土鉄 · どてつ"><img src="a/desk-145770c269.svg" alt="Dotetsu"></div>
+      <nav aria-label="Application menu">
+        <button data-menu="file" aria-haspopup="menu" aria-expanded="false">File</button>
+        <button data-menu="edit" aria-haspopup="menu" aria-expanded="false">Edit</button>
+        <button data-menu="view" aria-haspopup="menu" aria-expanded="false">View</button>
+        <button data-menu="window" aria-haspopup="menu" aria-expanded="false">Window</button>
+        <button data-menu="help" aria-haspopup="menu" aria-expanded="false">Help</button>
+      </nav>
+      <div class="title" id="title">Coffee machine</div>
+    </div>
+    
+  
+
+</body></html>

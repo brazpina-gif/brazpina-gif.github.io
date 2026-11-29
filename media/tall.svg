@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1600" width="900" height="1600">
+  <rect width="900" height="1600" fill="#e7e6e1"/>
+  <g fill="none" stroke="#141414" stroke-width="2">
+    <rect x="1" y="1" width="898" height="1598"/>
+    <path d="M0 0L900 1600M900 0L0 1600" stroke-opacity=".18"/>
+    <path d="M423 800H477M450 773V827"/>
+    <path d="M450 0V27M450 1600V1573M0 800H27M900 800H873"/>
+  </g>
+  <g font-family="'Geist Mono', ui-monospace, Menlo, Consolas, monospace" font-size="27" fill="#141414" letter-spacing="1.6">
+    <text x="41" y="68">FIG. — TALL PLATE · 9:16</text>
+    <text x="41" y="105.8" fill-opacity=".55">900 × 1600 · REPLACE media/tall.svg</text>
+  </g>
+</svg>
