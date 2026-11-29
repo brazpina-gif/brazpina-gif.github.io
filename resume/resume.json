@@ -5,9 +5,9 @@
     "label": "Principal Designer, Microsoft AI",
     "email": "oi@brazdepina.com",
     "url": "https://brazdepina.com",
-    "summary": "I’ve been a designer for twenty years, across brand, product, 3D and code. I live in Redmond and work at Microsoft AI. I’m a Principal Designer at Microsoft AI. I design AI experiences, prototypes and design systems for advertising and monetization, and I build most of what I design. I started in brand identity, with my own studio in Brazil and then on Uber’s core brand team. I moved into product at Microsoft and Nubank.",
+    "summary": "I’ve been a designer for twenty years, across brand, product, 3D and code. I live in Seattle and work at Microsoft AI in Redmond. I’m a Principal Designer at Microsoft AI. I design AI experiences, prototypes and design systems for advertising and monetization, and I build most of what I design. I started in brand identity, with my own studio in Brazil and then on Uber’s core brand team. I moved into product at Microsoft and Nubank.",
     "location": {
-      "city": "Redmond",
+      "city": "Seattle",
       "region": "WA",
       "countryCode": "US"
     },
@@ -108,6 +108,34 @@
       "name": "Writing and talks",
       "keywords": [],
       "summary": "Pieces on design, leadership and working with AI, and talks in English and Portuguese. A profile by Microsoft Design in 2025."
+    },
+    {
+      "name": "Tools: AI and code",
+      "keywords": [
+        "VS Code",
+        "Claude Code",
+        "GitHub Copilot",
+        "Lovable"
+      ]
+    },
+    {
+      "name": "Tools: Design",
+      "keywords": [
+        "Figma",
+        "Illustrator",
+        "Photoshop",
+        "Premiere Pro"
+      ]
+    },
+    {
+      "name": "Tools: 3D",
+      "keywords": [
+        "Plasticity",
+        "Blender",
+        "Cinema 4D",
+        "Redshift",
+        "Substance 3D Painter"
+      ]
     }
   ],
   "languages": [
@@ -230,6 +258,6 @@
   "meta": {
     "canonical": "https://brazdepina.com/resume/resume.json",
     "version": "v1.0.0",
-    "lastModified": "2026-11-29T07:39:24.515Z"
+    "lastModified": "2026-11-29T21:36:11.191Z"
   }
 }

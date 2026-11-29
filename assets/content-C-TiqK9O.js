@@ -78,6 +78,7 @@ export interface Media {
 export interface Section {
   id: string;
   title: string;
+  partner?: { mark: string; name: string; with: string }; // a project's partner, carried to its case (Case.partner)
   line?: string;
   text?: string[];
   media: Media[];
@@ -111,6 +112,7 @@ export interface Case {
   tone?: 'ink';
   ground?: string;
   mark?: string; // the company's own mark, in public/media/marks
+  partner?: { mark: string; name: string; with: string }; // who it was made with, by their own mark beside the company's (the case's head) and named in its facts
   where?: string; // where it was made, when the name does not say it: the first label under its picture on the Work sheet
   scope?: string; // a project's own scope; without one the Scope among its facts is what the Work sheet shows
   description: string;
@@ -139,6 +141,10 @@ export interface Tool {
     (Braz, 2026-11-27, of KODŌ-7's device in 3D: "Pedro Leitin https://leit.in/") */
 export const people: Record<string, string> = {
   'Pedro Leitin': 'https://leit.in/',
+  // (their own sites, 2026-11-29)
+  'Wolff Olins': 'https://www.wolffolins.com/',
+  'Peter Markatos': 'https://www.markatos.com/',
+  'Jeremy Mickel': 'https://mckltype.com/',
 };
 /** Names that open their own site wherever the page prints them in running words, a label or a row's head (Braz,
     2026-11-28: "toda vez que aparecer o nome brbauen, deixar lincado para o site da brbauen. brbauen.com"). */
@@ -200,14 +206,18 @@ export interface Stop { id: string; name: string; mark?: string; role: string; f
 export const story = {
   name: 'Braz De Pina',
   role: 'Principal Designer, Microsoft AI',
-  place: 'Redmond, WA',
+  // where he lives, and where he works (Braz, 2026-11-29: "By the way, I live in Seattle, work in Redmond, tá errada essa
+  // info"; until then the site said he lived in Redmond)
+  place: 'Seattle, WA',
+  office: 'Redmond, WA',
   // The cover. One sentence in capitals first, and who. Then the reel, near the fold: the cases' own films cut one
   // after another (src/reel.json, built by scripts/reel.mjs), from one edge of the window to the other where the
   // sheet lets it. Under it, which case is on the screen, the time and the cuts on a rule.
   cover: 'Cover',
   // Braz, 2026-11-27: "headline do site é: I'm a multidisciplinary creative being, designing product, for people.
-  // Currently working at Microsoft AI." His words as he wrote them.
-  say: 'I’m a multidisciplinary | creative being, || designing product, | for people. || Currently working | at Microsoft AI.', // || a line of sense, | a lesser break (main.ts, sense)
+  // Currently working at Microsoft AI." His words as he wrote them. The last sentence went on 2026-11-29: "Retire o
+  // Currently working at Microsoft AI. do headline do topo para ficar menor o texto" (the role under it says where).
+  say: 'I’m a multidisciplinary | creative being, || designing product, | for people.', // || a line of sense, | a lesser break (main.ts, sense)
   reel: { label: 'Reel', src: 'media/reel.mp4', poster: 'media/reel.jpg' },
   // The second sheet: who, in a paragraph; beside it three facts, each a number and what it counts; under them the
   // marks of the companies (the chapters that carry one) and nothing else, each going to its row in Experience.
@@ -232,34 +242,33 @@ export const story = {
   // brazdepina.com, the Medium story of 2020, Microsoft Design's profile of 2025, his account of 2026-11-23.
   experience: { label: 'Experience', line: 'Where I’ve worked, newest first.' },
   outro: 'Contact',
-  // The home's end (Braz, 2026-11-28, of Practice's six cells over a foot with six films: "a parte final da home ainda
-  // está triste de ruim, esse tanto de informação… queria poucas frases de impacto type grande centralizada alinhada ao
-  // scroll"): four facts set in the cover's size, in the middle of the window, one at a time as the sheet runs; over
-  // each its field, under it the way to where it is seen; the fifth is the way to Work. Every one is a fact the site
-  // prints elsewhere (Experience: "I worked on the 2018 rebrand with Wolff Olins", "was on the core team for the Copilot
-  // icon", "In my first ten months back I built more than forty prototypes with AI"; Practice: "Yanko Design has
-  // written about eleven of them": the eleven studies on Work that carry a Yanko Design source, counted 2026-11-28;
-  // it read "ten" until then, the count of docs/research/braz-2026-11-27.md §B2, whose list is another ten),
-  // never a sentence about design at large (2026-11-28: "frases muito óbvias").
-  // \`|\` a lesser break, as on the cover.
-  short: {
-    label: 'In short',
-    items: [
-      { k: 'Brand', say: 'Uber’s 2018 rebrand, | with Wolff Olins.', to: 'uber/rebrand', see: 'Uber Rebrand' },
-      { k: 'Product', say: 'The Copilot icon, | on its core design team.', to: 'p/copilot', see: 'Copilot' },
-      { k: 'AI', say: 'More than forty prototypes, | built with AI in ten months.', to: 'deck', see: 'Monetization Deck' },
-      { k: '3D', say: 'Eleven objects Yanko Design | has written about.', to: 'work', see: 'On Work' },
-    ] as Array<{ k: string; say: string; to: string; see: string }>,
-    end: 'Work',
+  // The home's end. Braz, 2026-11-29, of the four facts set large one at a time on the scroll that stood here since
+  // 2026-11-28 (Uber's rebrand, the Copilot icon, forty prototypes, eleven objects; before them Practice's six cells and
+  // six films): "não curti a home, a solução ali dos textos, realmente não sei o que fazer, talvez possamos adicionar um
+  // parágrafo final e depois um menu stack, alinhado à esquerda tudo, Work, Articles, About, ou seja, essa parte vai
+  // ser meio que continuação do headline da página". So: a last paragraph on the headline's measure, in his first
+  // person and from what the site already says (About, How I work: "In twenty years I've made brand identities, a book,
+  // campaigns, product interfaces, design systems, 3D objects and software"), and under it the three parts of the site
+  // one under another in the headline's size, from the headline's left edge.
+  // Then, the same day: "achei meio tímido esse texto final, conteúdo e diagramação na página, quero um estilo que não
+  // grite mas que também não soe tão mal diagramado, ele tem que ficar na coluna que tem o I'm a Principal Designer at
+  // Microsoft AI etc., mas com uma tipografia do tamanho da What would you like to know?". So the paragraph stands on
+  // the lead's column at the ask line's size, and its second sentence asks instead of describing the menu under it
+  // (until then: "The cases are on Work, what I write is in Articles, and the rest of my story is on About."); the ask
+  // is About's own Open to: "Conversations: about design, product, or something you're making."
+  close: {
+    label: 'The rest of the site',
+    text: 'In twenty years I’ve made brand identities, a book, campaigns, product interfaces, design systems, 3D objects and software. If you’re making something, I’d like to hear about it.',
+    ways: [
+      { k: 'Work', go: 'work' },
+      { k: 'Articles', go: 'articles' },
+      { k: 'About', go: 'contact' },
+    ] as Array<{ k: string; go: 'work' | 'articles' | 'contact' }>,
   },
-  // The foot of the home: the way to all the work (Braz, 2026-11-28: "convite para ver os trabalhos no final da página")
-  more: 'There is more on Work.',
-  // (Braz, 2026-11-28, of the foot as it was: "meio apertado, muita informação, falta algo mais dinâmico, mais limpo":
-  // the label, the line under it, the contact's column and its sentence went. Six cases moving stood under the line
-  // until 2026-11-28, 'a79', 'uber/money', 'tools/kodo7', 'deck', 'tools/3tonic', 'tools/gryd8', and went with
-  // Practice: "esse tanto de informação". The line is now the last of the statements (short), and the foot one thin
-  // line: the address, the links out, the time where he lives.)
-  clock: { place: 'Redmond', zone: 'America/Los_Angeles' }, // he lives in Redmond (About)
+  // (The four facts, kept for the record: "Uber’s 2018 rebrand, with Wolff Olins." · "The Copilot icon, on its core
+  // design team." · "More than forty prototypes, built with AI in ten months." · "Eleven objects Yanko Design has written
+  // about." Each a fact the site prints elsewhere; the Yanko count is the eleven studies on Work with a Yanko source.)
+  clock: { place: 'Seattle', zone: 'America/Los_Angeles' }, // he lives in Seattle (About; Redmond until 2026-11-29)
   aboutMe: 'More about me',
   // Selected work: a few cases as lines of capitals, each name with its picture after it, opening one after another
   // as the sheet runs, the line Work gives the case under its picture. The keys are the cases, in the order they
@@ -294,13 +303,16 @@ export const story = {
   hero: null as { key: string; img?: string; film?: string; poster?: string; a: number; alt: string } | null,
   // Selected experiments (Braz, 2026-11-28: "fala do meu Instagram em uma parte onde faço experimentos e aí uns selected
   // experimentos incluindo a animação do tijolo"), 4 : 5 as he posts them: the brick (Downloads/tijolo.mp4), the END
-  // button (Downloads/Botao.mp4), a robotic arm and Power Particles 2 (Desktop/INSTANOVO, from his Instagram). The
+  // button (Downloads/Botao.mp4), the Ferrari Nintendo wheel (Downloads/ferrari-nintendo, since 2026-11-29, in a robotic
+  // arm's place) and Power Particles 2 (Desktop/INSTANOVO, from his Instagram). The
   // package in bubble wrap (NOVO MOCK/323.mp4) stood here before and went: NASA's mark, which the site keeps out until
   // NASA approves (Dotetsu's case). No names given, so none printed.
   play: [
     { film: 'media/studies/brick-1.mp4', poster: 'media/studies/brick-1.jpg', alt: 'A concrete block swelling into a soft blue mass' },
     { film: 'media/studies/end-1.mp4', poster: 'media/studies/end-1.jpg', alt: 'A red button marked END, pressed' },
-    { film: 'media/studies/robot-hand-6.mp4', poster: 'media/studies/robot-hand-6.jpg', alt: 'A robotic arm, white with red joints, turning' },
+    // (the Ferrari Nintendo wheel in the robotic arm's place, 2026-11-29: Braz, "no lugar desse, vamos colocar o vídeo do
+    // volante da Nintendo"; his Instagram film, Downloads/ferrari-nintendo/3-…-576.mp4, 576 × 720, 4 : 5 as posted)
+    { film: 'media/studies/ferrari-nintendo-film.mp4', poster: 'media/studies/ferrari-nintendo-film.jpg', alt: 'The Ferrari Nintendo racing wheel, turning' },
     { film: 'media/studies/power-particles-1.mp4', poster: 'media/studies/power-particles-1.jpg', alt: 'Green particles running through a clear vessel' },
   ],
   // their head: where he posts them (his words above), and the way there (site.social's Instagram)
@@ -509,13 +521,25 @@ const companies: Record<string, Case> = {
       {
         // Told at length, in chapters, each opening on its part of the launch film (cut where the film cuts). Facts and
         // press images: ~/projects/portfolio-press/cases/uber-2018 (notes.md, sources.json). The role is Braz's own account.
-        id: 'rebrand', title: 'Rebrand 2018', tile: true, scope: 'Identity · System · Type', year: '2018',
+        // (Braz, 2026-11-29: "aqui no Rebrand 2018, é Uber Rebrand 2018, preciso que você adicione a logo da Wolff Olins no
+        // cabeçalho e tente achar o crédito do time da Wolff Olins que trabalhou nisso e as pessoas do Uber, quero ser bem
+        // honesto e rigoroso nesse sentido". The mark is Wolff Olins' own file (wolffolins.com/images/logo-black.svg, in
+        // one ink); the credits are what the published sources say, read 2026-11-29: MCKL (mckltype.com/custom/uber):
+        // "Direction by Forest Young, Matt Delbridge, Mason Field and Taylor Simpson, Wolff Olins, and Peter Markatos,
+        // Uber"; Adweek and The Brand Inquirer (2018): Peter Markatos, "Uber's executive director of brand", Forest Young,
+        // "creative director at Wolff Olins"; Branding Style Guides: "designed by Jeremy Mickel (MCKL Type)"; Fast Company,
+        // Creative Bloq, Typewolf: Uber Move drawn by Jeremy Mickel of MCKL. Design Week names one more at Wolff Olins, but
+        // its page refuses scripts: not here until read.)
+        id: 'rebrand', title: 'Uber Rebrand 2018', tile: true, scope: 'Identity · System · Type', year: '2018',
+        partner: { mark: 'wolffolins', name: 'Wolff Olins', with: 'Wolff Olins · MCKL' },
         // (his interview with Marcelo Kimura, 2023: "cheguei, estava iniciando o rebrand, trabalhando com o Wolff Olins")
         line: 'I joined Uber as its 2018 rebrand began, and stress-tested the new identity before launch.',
         media: [],
         chapters: [
           {
             id: 'heard', title: 'What we heard', cover: 0, thumb: scene('uber/r/wordmark', 'The wordmark, in the launch film'),
+            // (the credits, first: who made it, as the sources name them; until 2026-11-29 they stood on the last chapter)
+            credits: 'At Uber, Peter Markatos, executive director of brand, and the Brand Experience team, with Braz De Pina as senior brand designer. At Wolff Olins, Forest Young, creative director, with Matt Delbridge, Mason Field and Taylor Simpson, credited with him for direction. Uber Move by Jeremy Mickel, MCKL.',
             line: 'Uber had outgrown its 2016 identity.',
             overview: {
               context: 'Uber was moving beyond rides, and most people did not connect its 2016 symbol with the name.',
@@ -592,7 +616,7 @@ const companies: Record<string, Case> = {
               'It launched on 13 September 2018, nine months after the first findings. The first thing we made with it afterwards was a book, 77 Things. The mission was new too: “We ignite opportunity by setting the world in motion.”',
             ],
             impact: [['9 months', 'from the first findings to the launch'], ['88%', 'of people in Uber’s research tied black to the brand in a good way'], ['4 × 2', 'weights and optical sizes of Uber Move']],
-            credits: 'Uber Brand Experience team; direction by Peter Markatos, Uber, and Forest Young, Matt Delbridge, Mason Field and Taylor Simpson, Wolff Olins. Uber Move by Jeremy Mickel, MCKL. Launch film: Uber. Launch images: Wolff Olins, MCKL; the app icons via Dezeen.',
+            credits: 'Launch film: Uber. Launch images: Wolff Olins, MCKL; the app icons via Dezeen.',
             media: [
               film('uber/r/end', 'The launch film, its last line'),
             ],
@@ -608,7 +632,9 @@ const companies: Record<string, Case> = {
         media: [],
         chapters: [
           {
-            id: 'book', title: 'The book', cover: 0, thumb: img('uber/77/479', 'The poster, folded'),
+            // (its face on Work is the reel's own picture, the yellow spread: Braz, 2026-11-29, "thumb no Work do 77 Things tem
+            // que ser o mesmo que usamos no slide"; until then the poster, folded, which stays in the case)
+            id: 'book', title: 'The book', cover: 0, thumb: img('uber/77/392', 'Uber Yellow: 49 Tools are meant to be improved.'),
             line: 'A primer for Uber Design, with a foreword by John Maeda.',
             overview: {
               context: 'Uber’s new head of design had seventy-seven principles to share. The brand team had a new identity to test.',
@@ -741,7 +767,10 @@ const companies: Record<string, Case> = {
         media: [],
         chapters: [
           {
-            id: 'brief', title: 'The brief', cover: 0, thumb: img('uber/money/thumb', 'Figures, set as posters'),
+            // (its face on Work is the product demo, from the $280.00 of a transfer on: Braz, 2026-11-29, "Uber Money queria que
+            // tivesse outro thumb, o vídeo do product demo dá um bom thumb"; cut from its 1080p source, the same film the case
+            // shows at 1280 in Figures; until then the figures set as posters)
+            id: 'brief', title: 'The brief', cover: 0, thumb: film('uber/money/demo', 'The app: a transfer, set in Uber Move Mono'),
             line: 'A wallet, a debit card and a credit card, under one name.',
             overview: {
               context: 'In 2019 Uber brought its wallet, debit card and credit card under one name.',
@@ -2134,8 +2163,9 @@ export const cases: Record<CaseId, Case> = Object.fromEntries(Object.entries(com
   return projects.map((x, i): [CaseId, Case] => {
     const role = x.overview?.role?.split('.')[0] ?? x.chapters?.[0]?.overview?.role?.split('.')[0];
     const meta = co.meta.map(([k, v]): [string, string] => [k, k === 'Role' && role ? role : k === 'Years' && x.year ? x.year : v]).filter(([, v]) => v);
+    if (x.partner) meta.splice(1, 0, ['With', x.partner.with]);
     const sections = x.chapters ? x.chapters.map((ch, j) => (j ? ch : { ...ch, blurb: ch.blurb ?? x.blurb })) : [{ ...x, tile: false }];
-    return [\`\${cid}/\${x.id}\`, { ...co, index: \`\${co.index}.\${i + 1}\`, name: x.title, company: co.name, group: cid, tone: x.tone, ground: x.ground, scope: x.scope, description: x.line ?? co.description, meta, sections }];
+    return [\`\${cid}/\${x.id}\`, { ...co, index: \`\${co.index}.\${i + 1}\`, name: x.title, company: co.name, group: cid, tone: x.tone, ground: x.ground, scope: x.scope, description: x.line ?? co.description, meta, sections, partner: x.partner }];
   });
 }));
 
@@ -2165,7 +2195,7 @@ export const work = {
     // Microsoft and BR/BAUEN were cases until 2026-11-27; their best pictures hang here instead (Braz: "vai ser melhor
     // assim do q procurar imagens defasadas para manter um case"). The cases are kept whole in
     // archive/retired-microsoft-brbauen-2026-11-27. The words are his, from those cases (his account, 2026-11-23).
-    { key: 'copilot', of: 'Microsoft', kind: 'Icon, render', title: 'Copilot', media: img('microsoft/01', 'Copilot, a composition'), note: 'Still on WindCrest, I was asked to help with Copilot’s icon. We sketched hundreds of ideas in a few days.' },
+    { key: 'copilot', of: 'Microsoft', kind: 'Icon, render', title: 'Copilot', media: img('microsoft/01', 'Copilot, a composition'), note: 'Still on WindCrest, I was asked to help with Copilot’s icon. We sketched hundreds of ideas in days. This 3D illustration is mine.' }, // (the last sentence: Braz, 2026-11-29, of this picture, "aqui eu fiz a ilustração 3D dessa imagem")
     // his render of the site he made for his team, on a laptop under an arch: square, as it was rendered
     { key: 'vstudio', of: 'Microsoft AI', kind: 'Site', title: 'MAI Monetization Visual Studio', live: 'mai', media: film('microsoft/j/vstudio', 'MAI Monetization Visual Studio, on a laptop'), note: 'The site I made for my team, designed and built with AI.' },
     { key: 'frontier', of: 'Microsoft', kind: 'Film', title: 'Frontier', media: film('microsoft/11', 'Frontier, the film'), note: 'A quick project between larger ones at Microsoft.' },
@@ -2227,6 +2257,16 @@ export interface AboutPart { k: string; when: string; text: string[]; after?: bo
     sheets made from this file's own words by scripts/resume.mjs (run it again when Experience, About, Practice, the
     selected cases or the articles change), kept in public/resume: the PDF a person downloads, the page, and the same
     as Markdown and JSON Resume for a machine. About ends with the way to the PDF; Ask gives it when asked. */
+/** The tools he works in (Braz, 2026-11-29: "cv, adobe suit illustrator, photoshop, premiere, substance painter, figma,
+    e mais alguma, manjo várias coisas, ferramentas são importantes até certo ponto, já que hoje em dia o mundo é da AI,
+    então proficiência em vscode, claudecode, e etc."). AI first, as he puts it; GitHub Copilot as Studio B and Dotetsu
+    name it, Lovable as 3TONIC does; Plasticity, Blender, Cinema 4D and Redshift as About and Practice name them. The
+    résumé prints them (scripts/resume.mjs) and Ask answers from them. */
+export const kit: Array<{ k: string; list: string[] }> = [
+  { k: 'AI and code', list: ['VS Code', 'Claude Code', 'GitHub Copilot', 'Lovable'] },
+  { k: 'Design', list: ['Figma', 'Illustrator', 'Photoshop', 'Premiere Pro'] },
+  { k: '3D', list: ['Plasticity', 'Blender', 'Cinema 4D', 'Redshift', 'Substance 3D Painter'] },
+];
 export const resume = { label: 'Download résumé', note: 'PDF · 2 pages', pdf: 'resume/Braz-De-Pina-Resume.pdf', page: 'resume/index.html' };
 export const contact = {
   title: 'About',
@@ -2242,8 +2282,9 @@ export const contact = {
   // isso e acho que isso é importante, tão importante quanto minha carreira. Não falar de minha mãe, a minha amada vó,
   // Rodrigo, Behance e essas coisas."
   // So: who and what he does now (objective), Experience (the résumé), then how he works, in the words he gave above.
-  // (twenty years: story.facts; Redmond: his word; the title: LinkedIn 2026)
-  say: 'I’ve been a designer for twenty years, across brand, product, 3D and code. I live in Redmond and work at Microsoft AI.',
+  // (twenty years: story.facts; Seattle and Redmond: his words of 2026-11-29, "I live in Seattle, work in Redmond"; the
+  // title: LinkedIn 2026)
+  say: 'I’ve been a designer for twenty years, across brand, product, 3D and code. I live in Seattle and work at Microsoft AI in Redmond.',
   parts: [
     { k: 'Now', when: 'Microsoft AI', text: [
       // (story.lead and the first row of Experience)
@@ -2253,7 +2294,8 @@ export const contact = {
     { k: 'Hybrid', when: 'How I work', after: true, text: [
       // (what the cases show; Designing for the Brain, 2025: "I've always been more curious than specialized"; interview
       // 00:55:50: "eu tenho orgulho de ser um generalista")
-      'In twenty years I’ve made brand identities, a book, campaigns, product interfaces, design systems, 3D objects and software. I’ve always been more curious than specialized, and I’m proud to be a generalist.',
+      // (2026-11-29, the last review: "In twenty years" left this sentence; the page's own first sentence has just said it)
+      'I’ve made brand identities, a book, campaigns, product interfaces, design systems, 3D objects and software. I’ve always been more curious than specialized, and I’m proud to be a generalist.',
     ] },
     { k: 'Tools', when: 'What I use', after: true, text: [
       // (his words above: "não só Plasticity, Blender, C4D… tudo são ferramentas apenas, como IA, ferramentas como estradas
@@ -2261,10 +2303,17 @@ export const contact = {
       'I model hard surfaces in Plasticity, Blender and Cinema 4D, among others. All of them are only tools, and so is AI: roads I drive to get where I’m going.',
     ] },
     { k: 'Ideas', when: 'With AI', after: true, text: [
-      // (his words above; The Idiot, part four, chapter one: the narrator on ordinary people and their craving to be original)
-      'A multitude of things comes into existence this way, and that is where I found AI. It turns the ideas that float past, the ones I fish out, into real things.',
-      'I make no claim that they are unique, and I don’t ask whether they are original. In The Idiot, Dostoevsky is merciless with the ambition to think something original.',
-      'I mix all of this, and it matters to me as much as my career.',
+      // (his words above. The last review, 2026-11-29. Braz: "achei a parte do Dostoiévski meio pretensioso, cabe a você
+      // julgar se estou errado". He is right, and the sentence is out ("In The Idiot, Dostoevsky is merciless with the
+      // ambition to think something original."): a claim of modesty followed at once by a great name reads as the
+      // opposite of modesty (humblebragging is taken as insincere and liked less than a plain statement: Sezer, Gino and
+      // Norton, JPSP 2018); it leans on an authority for a position that is his own and needs none; and the passage
+      // itself (part four, chapter one) laughs at the ordinary man who strains to seem original, which is the risk of
+      // quoting it. Dostoevsky stays where he is a fact: DOS, which counts his sixteen works chapter by chapter.
+      // Also then: "A multitude of things comes into existence this way, and that is where I found AI" (his Portuguese
+      // word for word, grand in English) said plainly, his images kept: ideas that float, that he fishes out.)
+      'A lot of different things get made this way, and it is where I found my place with AI. It turns the ideas that float past, the ones I fish out, into real things.',
+      'I make no claim that they are unique, and I don’t ask whether they are original. I mix all of this, and it matters to me as much as my career.',
     ] },
   ] as AboutPart[],
   // what he is open to, at the foot, as he asked on 2026-11-27 ("aberto a conversar, palestras e mentoria de uma forma

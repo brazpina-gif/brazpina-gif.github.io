@@ -1,11 +1,11 @@
 # Braz De Pina
 
-Principal Designer, Microsoft AI · Redmond, WA
+Principal Designer, Microsoft AI, Redmond, WA · lives in Seattle, WA
 oi@brazdepina.com · brazdepina.com · linkedin.com/in/braz-de-pina-67352923
 
 ## Summary
 
-I’ve been a designer for twenty years, across brand, product, 3D and code. I live in Redmond and work at Microsoft AI.
+I’ve been a designer for twenty years, across brand, product, 3D and code. I live in Seattle and work at Microsoft AI in Redmond.
 
 I’m a Principal Designer at Microsoft AI. I design AI experiences, prototypes and design systems for advertising and monetization, and I build most of what I design.
 
@@ -52,6 +52,12 @@ I co-founded the studio and led it as creative director. We launched more than a
 - **3D and motion.** Objects modelled in Plasticity, lit and animated in Cinema 4D and Redshift. Yanko Design has written about eleven of them.
 - **Writing and talks.** Pieces on design, leadership and working with AI, and talks in English and Portuguese. A profile by Microsoft Design in 2025.
 
+## Tools
+
+- **AI and code.** VS Code, Claude Code, GitHub Copilot, Lovable
+- **Design.** Figma, Illustrator, Photoshop, Premiere Pro
+- **3D.** Plasticity, Blender, Cinema 4D, Redshift, Substance 3D Painter
+
 ## Selected work
 
 - **DOS** (2026). A reading app that plans a book by its chapters and draws a poster for each, built with AI agents. Role: Concept, product design, direction. https://brazdepina.com/?s=dos
@@ -62,7 +68,7 @@ I co-founded the studio and led it as creative director. We launched more than a
 
 ## How I work
 
-In twenty years I’ve made brand identities, a book, campaigns, product interfaces, design systems, 3D objects and software. I’ve always been more curious than specialized, and I’m proud to be a generalist.
+I’ve made brand identities, a book, campaigns, product interfaces, design systems, 3D objects and software. I’ve always been more curious than specialized, and I’m proud to be a generalist.
 
 I model hard surfaces in Plasticity, Blender and Cinema 4D, among others. All of them are only tools, and so is AI: roads I drive to get where I’m going.
 

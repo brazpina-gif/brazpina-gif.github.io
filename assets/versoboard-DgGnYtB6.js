@@ -17,7 +17,7 @@ var e=`// ───────────────────────�
 //   08 PWR   regulation: 48 V in from the spine, the house rules as the rails it makes
 //   09 VERSO this drawing: its title block, its revisions, his signature
 // ─────────────────────────────────────────────────────────────────────────────
-import { cases, story, experiments, work, site, articles, contact, type CaseId } from './content';
+import { cases, story, experiments, work, site, articles, contact, resume, kit, type CaseId } from './content';
 import { WORK_ROWS } from './layout';
 import reelData from './reel.json';
 import type { Act } from './ask';
@@ -94,10 +94,10 @@ export type Solid =
   | { k: 'cguide'; r: R; pcb: number; h: number; u: number }
   | { k: 'ssd'; r: R; s: number; id: string; name: string; year: string; parts: string[]; ctrl: string[]; sn: string }
   | { k: 'rdimm'; r: R; s: number; z: number; pos: R[]; free: R[]; lab: R; label: string[]; id?: string }
-  | { k: 'rackwater'; x0: number; x1: number; rail: number; y0: number; y1: number; y1b?: number; z: number; r: number; splice: boolean; cap0: boolean; cap1: boolean; glass: number; brackets: number[] }
+  | { k: 'rackwater'; x0: number; x1: number; rail: number; y0: number; y1: number; y1b?: number; z: number; r: number; splice: boolean; cap0: boolean; cap1: boolean; glass: number; brackets: number[]; only?: 'pipes' | 'brackets' | 'glass' } // only: one piece of it, a step of its own (verso.ts, queue)
   | { k: 'busbar'; x: number; y0: number; y1: number; z: number; splice: boolean; cap0: boolean; cap1: boolean; posts: number[]; tap: number; id: string; box?: boolean; only?: 'bars' | 'posts' }
   | { k: 'pump'; c: Pt; r: number; id: string; holes?: Pt[]; plate?: number; h?: number }
-  | { k: 'rad'; r: R; n: number; id: string; tank?: number; ht?: number; u?: number; fit?: 'l' | 'r' }
+  | { k: 'rad'; r: R; n: number; id: string; tank?: number; ht?: number; u?: number; fit?: 'l' | 'r'; only?: 'core' | 'fins' | 'fan' | 'ports'; f0?: number; f1?: number; fi?: number } // only: one piece of it (verso.ts, queue): its fins from f0 to f1 of the field, its fan fi
   | { k: 'psu'; r: R; id: string; h?: number; u?: number; sockets?: Array<{ c: Pt; w: number; h: number; z: number; label: string; side?: 'l' | 'r' | 't' }>; watts?: number }
   | { k: 'm2'; r: R; id: string; u?: number }
   | { k: 'h2'; r: R; u: number; id: string; valve: Pt; reg: R; agent?: boolean }
@@ -126,7 +126,7 @@ export type Solid =
   | { k: 'duct'; r: R; h: number; along: 'x' | 'y'; label?: string; cap0?: boolean }
   | { k: 'jack'; c: Pt; w: number; h: number; z: number; id: string }
   | { k: 'numbers'; r: R; z: number; n: number; pitch: number; x0: number; band: number }
-  | { k: 'kbd'; r: R; u: number }
+  | { k: 'kbd'; r: R; u: number; phone?: boolean } // phone: a phone's keyboard, its rows and proportions, made as a mechanical one is
   | { k: 'notes'; r: R; vis: number; pen: R; u: number; id: string; kb: R }
   | { k: 'hdd'; r: R; id: string; u: number; words: string[]; label: string; n: number }
   | { k: 'fdd'; r: R; drive: R; id: string; u: number; label: string }
@@ -2165,7 +2165,7 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
     SOL({ k: 'spanel', r: fc, u, id: \`\${id}-sp\`, lcd, at: SP });
     talls.push([fc, 22 * u]);
     P.faces.push({ id: \`\${id}-sp-lcd\`, ch: id, y: fc.y, kind: 'supp' });
-    [['sabort', 'ABORT · hold the release'], ['srelease', 'RELEASE · lift its cover, let the agent go now']].forEach(([act, label], i) => ctl({ id: \`\${id}-sp-b\${i}\`, kind: 'button', r: M(SP.btn0 + i * SP.btnStep - 9, yB + 8 + SP.btns - 9, 18, 18), label, act, z: 24 * u }));
+    [['sabort', 'ABORT · hold the release'], ['srelease', 'RELEASE · lift its cover, then press it: the agent goes']].forEach(([act, label], i) => ctl({ id: \`\${id}-sp-b\${i}\`, kind: 'button', r: M(SP.btn0 + i * SP.btnStep - 9, yB + 8 + SP.btns - 9, 18, 18), label, act, z: 24 * u }));
     ctl({ id: \`\${id}-sp-reset\`, kind: 'button', r: M(SP.reset - 5, yB + 8 + SP.lamps - 5, 10, 10), label: 'RESET · arm it again, the power back', act: 'sreset', z: 16 * u });
     say(fc.x, fc.y + fc.h + 12, 'FS1 · CONTROL · EN 12094-1 · 10 S TO RELEASE', fc.w);
     // the solenoid's lead, a fire circuit's cable (two cores in a red fire-resistant sheath): out of its gland in the
@@ -2390,10 +2390,14 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
       // A pad of notes slid under its edge, its lower half out; a pencil beside it, that can be picked up and written with
       P.desk = (yy: number, dx0: number, dx1: number, g0: number, g1: number) => {
         // (as wide as the tray lets it be, in its middle: its keys their real size at that scale)
-        const kw2 = Math.min(kw, (dx1 - dx0) / u - 24), kx2 = ((dx0 + dx1) / 2 - X(0)) / u - kw2 / 2, ku2 = u * (kw2 / 446), kh2 = 142 * (kw2 / 446);
+        // On a phone, a phone's keyboard (Braz, 2026-11-29: "precisamos de um teclado dedicado para mobile, menos
+        // horizontal, pegada teclado iPhone nos moldes de um teclado mecânico"): ten keys across in four rows, as an
+        // iPhone's, each a mechanical cap on its switch, big enough for a finger (versosolid.ts, keyboard())
+        const phoneKb = narrow, LWmm = phoneKb ? 10 * 19.05 + 18 : 446, LHmm = phoneKb ? 5.45 * 19.05 + 18 : 142;
+        const kw2 = phoneKb ? (dx1 - dx0) / u - 4 : Math.min(kw, (dx1 - dx0) / u - 24), kx2 = ((dx0 + dx1) / 2 - X(0)) / u - kw2 / 2, ku2 = u * (kw2 / LWmm), kh2 = LHmm * (kw2 / LWmm); // (a phone's as wide as the drawer holds: a finger's keys)
         const yK = (yy - oy) / u + 40, kb = M(kx2, yK, kw2, kh2);
-        P.top.push(box(kb, 'vb-body', 6 * ku2), T(kb.x, kb.y + kb.h + 16, 'KB · 104 KEYS · TACTILE', 'vm'));
-        SOL({ k: 'kbd', r: kb, u: ku2 });
+        P.top.push(box(kb, 'vb-body', 6 * ku2), T(kb.x, kb.y + kb.h + 16, phoneKb ? 'KB · 31 KEYS · TACTILE · A PHONE’S ROWS' : 'KB · 104 KEYS · TACTILE', 'vm'));
+        SOL({ k: 'kbd', r: kb, u: ku2, phone: phoneKb });
         // its cable from the rack to the drawer in a cable arm, as a rack's drawer has one: two links folded behind the
         // drawer, hinged at their elbow, the one bolted to the rack (under the board's header), the other to the
         // drawer's back; the cable along the first, round the elbow, back along the second, down into the drawer
@@ -2402,10 +2406,13 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
         P.deskOut = { cable: Tq.x, u };
         ctl({ id: \`\${id}-kbd\`, kind: 'button', r: kb, label: 'The keyboard · press its keys', act: 'kbd' });
         // (its cord out of its top edge, up and round to the left, lying along the drawer's floor into its aviator
-        // plug, which lies across: the cable from the arm comes down and round into the plug's front)
-        const port = { x: Tq.x + (narrow ? 80 : 104) * u, y: kb.y }, av = { x: Tq.x + (narrow ? 16 : 26) * u, y: Y(yK - 22) };
+        // plug, which lies across: the cable from the arm comes down and round into the plug's front. Out of the plug's
+        // front it runs on along the plug's own line, then turns up on the radius it bends no tighter than (versosolid,
+        // centre: Rb), never out of the plug's side at a slant (Braz, 2026-11-29: "cabo do teclado meio dando uma
+        // quebra"): the plug stands far enough from the arm's way down for that bend, on a phone too)
+        const port = { x: Tq.x + (narrow ? 80 : 104) * u, y: kb.y }, av = { x: Tq.x + (narrow ? 36 : 26) * u, y: Y(yK - 22) };
         SOL({ k: 'coil', a: port, b: av, da: { x: 0, y: -1 }, db: { x: -1, y: 0 }, r: 4.2 * u, wire: 1.3 * u, z: 10 * u, bow: 0.05 });
-        cables.push({ id: \`\${id}-kbdc\`, a: { x: av.x - 12 * u, y: av.y }, da: { x: -1, y: 0 }, ea: 'none', za: 10 * u, via: [{ x: Tq.x, y: yB + cw * 0.15 }, { x: ex - cw * 0.35, y: yB }, { x: ex + cw * 0.1, y: (yA + yB) / 2 }, { x: ex - cw * 0.35, y: yA }, { x: F.x + cw * 0.2, y: yA }], b: { x: jh.x + jh.w / 2, y: jh.y + jh.h / 2 }, db: { x: 0, y: 1 }, eb: 'top', zb: 2.75 * u, sb: [jh.w, jh.h], kind: 'fan', sc: u, of: [id, id] });
+        cables.push({ id: \`\${id}-kbdc\`, a: { x: av.x - 12 * u, y: av.y }, da: { x: -1, y: 0 }, ea: 'none', za: 10 * u, via: [{ x: Tq.x, y: av.y }, { x: Tq.x, y: yB + cw * 0.15 }, { x: ex - cw * 0.35, y: yB }, { x: ex + cw * 0.1, y: (yA + yB) / 2 }, { x: ex - cw * 0.35, y: yA }, { x: F.x + cw * 0.2, y: yA }], b: { x: jh.x + jh.w / 2, y: jh.y + jh.h / 2 }, db: { x: 0, y: 1 }, eb: 'top', zb: 2.75 * u, sb: [jh.w, jh.h], kind: 'fan', sc: u, of: [id, id] });
         const yKb = (kb.y + kb.h - oy) / u, px0 = kx2 + kw2 * 0.12, pad = M(px0, yKb - 34, 150, 150), vis = kb.y + kb.h, pen = M(px0 + 172, yKb + (narrow ? 46 : 24), narrow ? 200 : 240, 12);
         SOL({ k: 'notes', r: pad, vis, pen, u, id: \`\${id}-notes\`, kb });
         ctl({ id: \`\${id}-paper\`, kind: 'paper', r: { x: pad.x + 4 * u, y: vis + 2 * u, w: pad.w - 8 * u, h: pad.y + pad.h - vis - 6 * u }, label: 'The notes · take a sheet by its middle to move it, by a corner to fold it · the pencil writes', act: 'write' });
@@ -2485,14 +2492,13 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
 /** The rail down the panel's right edge that the carriage with the back button runs on (verso.ts): its two flanges,
  *  the raised channel between them, and every so often a slot in the channel with the screw that holds it down. */
 function railOf(W: number, RAIL: number, y0: number, y1: number, narrow: boolean): string {
-  const xr = W - RAIL / 2, fw = RAIL - (narrow ? 3 : 6), cw = RAIL * 0.46, every = narrow ? 120 : 144, sl = narrow ? 9 : 15;
+  // (the rail as the 3D stands it, versosolid.ts lrail(): its base plate's two edges, the rail's two, a cap screw in a
+  // counterbore every pitch; until 2026-11-29 a slot and a slotted screw every 144 and a fourth pair of lines)
+  const xr = W - RAIL / 2, fw = RAIL - (narrow ? 3 : 6), wr = narrow ? 9 : 17, pitch = narrow ? 40 : 60, rb = wr * 0.3;
   let d = '', out = '';
-  for (const x of [xr - fw / 2, xr + fw / 2, xr - cw / 2, xr + cw / 2]) d += \`M\${n1(x)} \${n1(y0)}V\${n1(y1)}\`;
+  for (const x of [xr - fw / 2, xr + fw / 2, xr - wr / 2, xr + wr / 2]) d += \`M\${n1(x)} \${n1(y0)}V\${n1(y1)}\`;
   out += path(d, 'vb-thin');
-  for (let yy = Math.ceil((y0 + every / 2) / every) * every - every / 2; yy < y1 - sl; yy += every) {
-    if (yy - sl < y0) continue;
-    out += box({ x: xr - cw * 0.3, y: yy - sl / 2, w: cw * 0.6, h: sl }, 'vb-body', cw * 0.3) + ring(xr, yy, cw * 0.26, 'vb-body') + path(\`M\${n1(xr - cw * 0.17)} \${n1(yy - cw * 0.1)}L\${n1(xr + cw * 0.17)} \${n1(yy + cw * 0.1)}\`, 'vb-thin');
-  }
+  for (let yy = y0 + pitch / 2; yy < y1 - 4; yy += pitch) out += ring(xr, yy, rb) + ring(xr, yy, rb * 0.78);
   return out;
 }
 /** A meander, as boards lengthen a lane to match its neighbours: n turns of height h, w wide, from (x, y) along +x. */
@@ -2561,7 +2567,9 @@ function boot(hw: R, sz: R, k: number, wide: boolean, narrow: boolean): number {
     \`[0.019] REEL \${cuts.length} CUTS · \${reelSecs()} S · \${(reelData as unknown as { fps: number }).fps} FPS\`,
     \`[0.023] WORK \${WORK_ROWS.length} ROWS · \${work.pieces.length} PIECES · \${experiments.length} STUDIES\`,
     \`[0.027] ARTICLES \${articles.list.length} · \${articles.list.at(-1)!.date.slice(0, 4)} TO \${articles.list[0].date.slice(0, 4)} · EACH READ ON ITS PAGE HERE\`,
-    \`[0.029] CONTACT OPEN · \${contact.open.map((x) => x.t.toUpperCase()).join(' · ')}\`,
+    \`[0.028] HOME · ENDS ON \${(story.close?.ways ?? []).map((w) => w.k.toUpperCase()).join(' · ')}\`,
+    \`[0.029] \${contact.title.toUpperCase()} · OPEN TO \${contact.open.map((x) => x.t.toUpperCase()).join(' · ')}\`,
+    \`[0.030] RÉSUMÉ \${resume.note.toUpperCase()} · TOOLS \${kit.map((g) => \`\${g.k.toUpperCase()} \${g.list.length}\`).join(' · ')}\`,
     \`[0.031] CASES \${Object.keys(cases).length} · ASK READY · SEALED\`,
     \`[0.040] VERSO · THE SHEET TURNED\`,
   ];
@@ -3295,7 +3303,7 @@ function ioCh(hw: R, sz: R, k: number, wide: boolean, narrow: boolean): number {
 }
 
 // ── 08 RULES ─────────────────────────────────────────────────────────────────
-const RULES: Array<[string, string]> = [['+3V3', 'Three inks: paper, ink and red'], ['+5V0', 'One weight'], ['+12V', 'No picture is ever cropped'], ['+1V8', 'Motion is the work moving']];
+const RULES: Array<[string, string]> = [['+3V3', 'Three inks: paper, ink and red'], ['+5V0', 'One weight'], ['+12V', 'No picture is ever cropped'], ['+1V8', 'Motion is the work moving'], ['+2V5', 'No gradient, anywhere']]; // (the fifth, 2026-11-29: "gradiente é uma coisa que não pode existir nesse site em lugar nenhum")
 function pwrCh(hw: R, sz: R, k: number, wide: boolean, narrow: boolean): number {
   const sc = take({ x: hw.x, y: hw.y + 40, w: hw.w, h: narrow ? 70 + 90 + RULES.length * 70 + 10 : 300 * k }, 20);
   const out: string[] = [];

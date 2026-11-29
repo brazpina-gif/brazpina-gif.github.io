@@ -135,7 +135,9 @@ export function openVerso(host: VersoHost): Verso {
       <div class="vs-space"></div>
     </div>
     <div class="vs-probe" aria-hidden="true"><canvas class="vr"></canvas></div>
+    <canvas class="vs-streak" aria-hidden="true"></canvas>
     <button class="vs-back" type="button" aria-label="Back: turn the site over to its front"><svg aria-hidden="true"></svg></button>
+    <button class="vs-run" type="button" aria-label="Run down to the foot of the back"><svg aria-hidden="true"></svg></button>
     <nav class="vs-sr" aria-label="What the back of the site holds"></nav>\`;
   document.body.appendChild(el);
   // where the panel stands in the window (under the site's bar on a desk): the hand is read from there
@@ -207,9 +209,16 @@ export function openVerso(host: VersoHost): Verso {
     for (const sel of ['.vb-leds', '.vb-wave', '.vb-rpm', '.vb-clock', '.vb-view', '.vb-xtal', '.vb-rotor']) for (const n of e.querySelectorAll(sel)) moving.appendChild(n);
     sheets.push({ el: e, y0: sh.y0, y1: sh.y1, on: true });
   };
-  // ── the way back: a carriage on the rail down the right edge (versoboard.ts, railOf()), where the window is on the
-  //    panel, an emergency button on it. Drawn along its rail it runs the panel; pressed, it turns the site back over.
+  // ── the way back: a carriage on the rail down the right edge (versoboard.ts, railOf()), held at the top of the
+  //    window while the panel runs under it (2026-11-29), a key on it; pressed, it turns the site back over.
   const cart = el.querySelector<HTMLButtonElement>('.vs-back')!, cartSvg = cart.querySelector('svg')!;
+  const runBtn = el.querySelector<HTMLButtonElement>('.vs-run')!, runSvg = runBtn.querySelector('svg')!, streak = el.querySelector<HTMLCanvasElement>('.vs-streak')!;
+  // the run key's top as it is drawn (its middle) and the part of it that moves, as the Back key's (capAt)
+  let rk = { cx: 0, cy: 0 }, rkTop: SVGGElement | null = null, rkP = 0, rkV = 0, rkTo = 0, rkRaf = 0, rkT = 0;
+  const rkAt = (p: number) => {
+    if (!rkTop) return;
+    rkTop.setAttribute('transform', \`translate(\${n1(rk.cx - 1.2 * p)} \${n1(rk.cy)}) scale(\${(1 - 0.06 * p).toFixed(4)}) translate(\${n1(-rk.cx)} \${n1(-rk.cy)})\`);
+  };
   let cartH = 66, cartTop = -1, cartLim = 0, cartSkip = false, cartDrag: { y0: number; t0: number; moved: boolean } | null = null;
   // its key is the keyboard's own Backspace, its size: two units of the keyboard at the foot (versosolid.ts keyboard())
   let keyU = 0;
@@ -269,6 +278,25 @@ export function openVerso(host: VersoHost): Verso {
     cartSvg.innerHTML = o;
     capTop = cartSvg.querySelector<SVGGElement>('.vk-press');
     capAt(capP);
+    // ── under the block, the run key (Braz, 2026-11-29: "faz tipo um suporte meio máquina de escrever com um botão
+    //    apontando para baixo, em baixo esse botão gira 180 graus para voltar ao topo"): a typewriter's key on its
+    //    lever, the lever on a pin in a clevis bolted under the block; round, a chrome ring round a black top, its
+    //    arrow in white, down; at the panel's foot the arrow turns about, up (CSS, data-up). Its own button, drawn on
+    //    the carriage's lines (same width, same edge), only the key itself in reach.
+    const R = Math.max(9, U * 0.42), Kx = kx + kw * 0.7, Ky = ky + kh + 12 + R, Pv = { x: bx + bw * 0.27, y: by + bh + 5 }, Hr = Ky + R + 9;
+    const lx = Kx - Pv.x, ly = Ky - Pv.y, ll = Math.hypot(lx, ly) || 1, nx = (-ly / ll) * 1.9, ny = (lx / ll) * 1.9;
+    const bar = (ox: number, oy2: number) => \`M\${n1(Pv.x + nx + ox)} \${n1(Pv.y + ny + oy2)}L\${n1(Kx + nx + ox)} \${n1(Ky + ny + oy2)}L\${n1(Kx - nx + ox)} \${n1(Ky - ny + oy2)}L\${n1(Pv.x - nx + ox)} \${n1(Pv.y - ny + oy2)}Z\`;
+    let r2 = solid3(Pv.x - 4.5, by + bh - 1, 9, 9.5, 1.8, d);
+    r2 += \`<path class="vk-body" d="\${bar(-d, d * 0.5)}"/><path class="vk-body" d="\${bar(0, 0)}"/>\`;
+    r2 += \`<circle class="vk-body" cx="\${n1(Pv.x)}" cy="\${n1(Pv.y)}" r="2.3"/><circle class="vk-fine" cx="\${n1(Pv.x)}" cy="\${n1(Pv.y)}" r="0.9"/>\`;
+    r2 += \`<g class="vr-press"><circle class="vk-body" cx="\${n1(Kx - d)}" cy="\${n1(Ky + d * 0.5)}" r="\${n1(R)}"/><circle class="vk-body" cx="\${n1(Kx)}" cy="\${n1(Ky)}" r="\${n1(R)}"/>\` +
+      \`<circle class="vk-fine" cx="\${n1(Kx)}" cy="\${n1(Ky)}" r="\${n1(R - 1.5)}"/><circle class="vk-top" cx="\${n1(Kx)}" cy="\${n1(Ky)}" r="\${n1(R - 2.6)}"/>\` +
+      \`<g class="vr-arrow" style="transform-origin:\${n1(Kx)}px \${n1(Ky)}px"><path class="vk-leg" d="M\${n1(Kx)} \${n1(Ky - R * 0.42)}V\${n1(Ky + R * 0.38)}M\${n1(Kx - R * 0.27)} \${n1(Ky + R * 0.1)}L\${n1(Kx)} \${n1(Ky + R * 0.38)}L\${n1(Kx + R * 0.27)} \${n1(Ky + R * 0.1)}"/></g></g>\` +
+      \`<circle class="vr-hit" cx="\${n1(Kx)}" cy="\${n1(Ky)}" r="\${n1(R + (coarse ? 12 : 5))}"/><circle class="vk-focus" cx="\${n1(Kx)}" cy="\${n1(Ky)}" r="\${n1(R + 4)}"/>\`;
+    runSvg.setAttribute('viewBox', \`0 0 \${Wt} \${n1(Hr)}\`); runSvg.setAttribute('width', String(Wt)); runSvg.setAttribute('height', String(n1(Hr)));
+    runSvg.style.marginRight = cartSvg.style.marginRight;
+    runSvg.innerHTML = r2;
+    rk = { cx: Kx, cy: Ky }; rkTop = runSvg.querySelector<SVGGElement>('.vr-press'); rkAt(rkP);
     cartTop = -1;
   };
   // ── the key's travel: pressed, it goes down fast and stops hard on its switch's floor; let go, its spring brings it
@@ -311,26 +339,17 @@ export function openVerso(host: VersoHost): Verso {
     click(down);
     if (!capRaf) { capT = 0; capRaf = requestAnimationFrame(capRun); }
   };
-  /** Where the carriage may run: from the panel's top to its foot, or to the tag where the tag hangs over the rail. */
-  const cartRange = () => {
-    const er = el.getBoundingClientRect(), key = document.querySelector('.vs-key');
-    cartLim = scroller.clientHeight - 10;
-    if (key) { const kr = key.getBoundingClientRect(); if (kr.left < er.right - 4 && kr.width) cartLim = Math.min(cartLim, kr.top - er.top - 12); }
-  };
-  const placeCart = (y: number) => {
-    const max = B.H - viewH, t = 10 + (max > 0 ? Math.max(0, Math.min(1, y / max)) : 0) * Math.max(0, cartLim - 10 - cartH);
-    if (Math.abs(t - cartTop) > 0.05) { cartTop = t; cart.style.transform = \`translateY(\${n1(t)}px)\`; }
-  };
-  cart.addEventListener('pointerdown', (e) => { e.stopPropagation(); cartDrag = { y0: e.clientY, t0: cartTop, moved: false }; cart.setPointerCapture(e.pointerId); if ((e.target as Element).closest?.('.vk-cap')) pressKey(true); });
-  cart.addEventListener('pointermove', (e) => {
-    e.stopPropagation();
-    const d = cartDrag;
-    if (!d) return;
-    if (Math.abs(e.clientY - d.y0) > 4) d.moved = true;
-    if (!d.moved) return;
-    const p = Math.max(0, Math.min(1, (d.t0 + e.clientY - d.y0 - 10) / Math.max(1, cartLim - 10 - cartH)));
-    scroller.scrollTop = p * (scroller.scrollHeight - scroller.clientHeight);
-  });
+  /** (kept for what calls it: the carriage no longer runs, so it has no range) */
+  const cartRange = () => { cartLim = scroller.clientHeight - 10; };
+  // The carriage stands still at the top of the window, as a bar does, and the panel and its rail run under it (Braz,
+  // 2026-11-29: "o botão de back, ao invés de ficar scrolando e carregando, acho que era melhor deixar ele travado no
+  // topo como uma navbar que fica fixo descendo junto, entende? assim ele não fica tentando prever o tamanho do site").
+  // Until then it ran down the rail as far down the panel as the window was, the panel's length counted as it grew, and
+  // its shoe dragged ran the panel: both went.
+  const CART_TOP = 10;
+  const placeCart = (_y: number) => { if (cartTop !== CART_TOP) { cartTop = CART_TOP; cart.style.transform = runBtn.style.transform = \`translateY(\${CART_TOP}px)\`; } };
+  cart.addEventListener('pointerdown', (e) => { e.stopPropagation(); cartDrag = { y0: e.clientY, t0: cartTop, moved: false }; cart.setPointerCapture(e.pointerId); pressKey(true); });
+  cart.addEventListener('pointermove', (e) => { e.stopPropagation(); if (cartDrag && Math.abs(e.clientY - cartDrag.y0) > 12) cartDrag.moved = true; });
   cart.addEventListener('pointerup', (e) => { e.stopPropagation(); if (cartDrag?.moved) cartSkip = true; cartDrag = null; pressKey(false); });
   cart.addEventListener('pointercancel', () => { cartDrag = null; pressKey(false); });
   cart.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') pressKey(true); });
@@ -342,6 +361,7 @@ export function openVerso(host: VersoHost): Verso {
   //    (\`then\`: what a stretch's end is waited for by; \`y\`: where a stretch of parts stands, to bring the nearest first)
   type Job = { s: Board['solids']; c: Board['cables']; seal: boolean; y?: number; then?: () => void };
   const jobs: Job[] = [];
+  const DEVV = !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV;
   let pumping = false, hotRaf = 0, hotSince = 0;
   // A phone (Braz, 2026-11-28: "revise o modo backend para mobile, tá muito ruim, super travado"): nothing is built
   // while the board runs under a finger. The board is moved by the page's own frames, so a part built in one of them
@@ -354,15 +374,26 @@ export function openVerso(host: VersoHost): Verso {
   let pace: 'hot' | 'rest' | 'idle' = host.turn && !reduced ? 'hot' : 'idle';
   const HOT_MS = 16; // a frame's worth of building, every frame, while the failing picture hides an uneven frame
   /** One step of what is to be built: a part, two cables, or a stretch's seal (true: the heaviest step, the turn's last). */
+  // (for the probes: what each kind of step has cost, its count, its time, its longest)
+  const cost: Record<string, [number, number, number]> = {};
+  const costed = <T>(k: string, f: () => T): T => { if (!DEVV) return f(); const t = performance.now(), v = f(), d = performance.now() - t, c = (cost[k] ??= [0, 0, 0]); c[0]++; c[1] += d; c[2] = Math.max(c[2], d); return v; };
+  // (what has been built since the last seal, in ms of building: a seal joins it all at once, at a cost that goes with
+  // how much there is, so it is sealed before that grows heavy, whoever builds: a stretch of the rack's water and its
+  // busbars sealed in one took 55 ms, 236 at a quarter of the speed; sealOver())
+  let unsealed = 0;
   const step = (S: NonNullable<typeof solids>): boolean => {
     const j = jobs[0];
-    if (j.s.length) { S.build(j.s.splice(0, 1)); return false; }
-    if (j.c.length) { S.layCables(j.c.splice(0, 2)); return false; }
+    if (j.s.length) { const q = j.s.splice(0, 1), t = performance.now(); costed(\`part:\${q[0].k}\`, () => S.build(q)); unsealed += performance.now() - t; return false; }
+    if (j.c.length) { const q = j.c.splice(0, 2), t = performance.now(); costed(q.some((c) => c.kind === 'glass' || c.kind === 'hose' || c.kind === 'pipe') ? 'cables:wet' : 'cables', () => S.layCables(q)); unsealed += performance.now() - t; return false; }
     jobs.shift();
-    if (j.seal) S.seal();
+    if (j.seal) { costed('seal', () => S.seal()); unsealed = 0; }
     j.then?.();
     return j.seal;
   };
+  /** Sealed now if what is built unsealed has grown past \`most\` ms of building (true: the frame's building ends). */
+  const sealOver = (S: NonNullable<typeof solids>, most: number) => { if (unsealed < most) return false; costed('seal', () => S.seal()); unsealed = 0; return true; };
+  const SEAL_MS = coarse ? 30 : 40;
+  if (DEVV) Object.assign(window, { __vsCost: (reset?: boolean) => { const out = Object.entries(cost).map(([k, [n, t, m]]) => [k, n, Math.round(t), Math.round(m * 10) / 10] as [string, number, number, number]).sort((a, b) => b[2] - a[2]); if (reset) for (const k of Object.keys(cost)) delete cost[k]; return out; } });
   const pumpHot = () => {
     hotRaf = 0;
     const S = solids;
@@ -371,7 +402,7 @@ export function openVerso(host: VersoHost): Verso {
     // (never hot for long: whoever set it and went away leaves the back to its idle moments)
     if (performance.now() - hotSince > 6000) { pace = 'idle'; schedule(); return; }
     const t0 = performance.now();
-    while (jobs.length && performance.now() - t0 < HOT_MS) if (step(S)) break;
+    while (jobs.length && performance.now() - t0 < HOT_MS) if (step(S) || sealOver(S, SEAL_MS)) break;
     if (jobs.length) hotRaf = requestAnimationFrame(pumpHot);
   };
   const ric = (window as Window & { requestIdleCallback?: (f: (d: IdleDeadline) => void, o?: { timeout: number }) => number }).requestIdleCallback;
@@ -384,7 +415,7 @@ export function openVerso(host: VersoHost): Verso {
     // (as much as the frame leaves; when the browser had none to give for a long while, one step only; a phone at rest
     // gives half a frame at a time)
     const t0 = performance.now(), budget = d && !d.didTimeout ? Math.min(12, Math.max(1, d.timeRemaining() - 1.5)) : coarse ? 7 : 3;
-    while (jobs.length && performance.now() - t0 < budget) if (step(S)) break;
+    while (jobs.length && performance.now() - t0 < budget) if (step(S) || sealOver(S, SEAL_MS)) break;
     if (jobs.length) schedule();
   };
   const schedule = () => {
@@ -410,6 +441,22 @@ export function openVerso(host: VersoHost): Verso {
   const queue = (list: Board['solids'], cables: Board['cables'], from = 0, then?: () => void) => {
     // (the spine down a board is a long part: its bars, then its insulators three at a time, each a step of its own)
     const split = list.flatMap((q): Board['solids'] => {
+      // (the water, measured the heaviest steps after the spine, 2026-11-29: a radiator 88 ms at a phone's pace, the rack's
+      // pipes 39: each in pieces now, the pipes first, their brackets three at a time, the sight glasses and their
+      // bubbles last; a radiator's core, its fins a quarter at a time, each fan, its ports)
+      if (q.k === 'rackwater' && !q.only) {
+        const out: Board['solids'] = [{ ...q, only: 'pipes' }];
+        for (let i = 0; i < q.brackets.length; i += 3) out.push({ ...q, only: 'brackets', brackets: q.brackets.slice(i, i + 3) });
+        if (q.glass > 0) out.push({ ...q, only: 'glass' });
+        return out;
+      }
+      if (q.k === 'rad' && !q.only) {
+        const out: Board['solids'] = [{ ...q, only: 'core' }];
+        for (let i = 0; i < 4; i++) out.push({ ...q, only: 'fins', f0: i / 4, f1: (i + 1) / 4 });
+        for (let i = 0; i < q.n; i++) out.push({ ...q, only: 'fan', fi: i });
+        out.push({ ...q, only: 'ports' });
+        return out;
+      }
       if (q.k !== 'busbar' || q.posts.length <= 3) return [q];
       const out: Board['solids'] = [{ ...q, only: 'bars' }];
       for (let i = 0; i < q.posts.length; i += 3) out.push({ ...q, only: 'posts', posts: q.posts.slice(i, i + 3) });
@@ -562,6 +609,8 @@ export function openVerso(host: VersoHost): Verso {
   // for the probes in development: how many parts in the window do not stand yet (tools/probes/vlag.mjs)
   if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __vsLag?: () => number }).__vsLag = () => { const t = scroller.scrollTop, b = t + scroller.clientHeight; let n = 0; for (const j of jobs) for (const q of j.s) { const yy = yOf(q); if (yy >= t - 60 && yy <= b) n++; } return n; };
   if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __vsLeft?: () => number }).__vsLeft = () => jobs.reduce((n, j) => n + j.s.length + j.c.length, 0);
+  // (for the probes: the cables not yet laid that the window shows, all and the water's own: glass, hose, pipe)
+  if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) Object.assign(window, { __vsLagC: (wet = false) => { const t = scroller.scrollTop, b = t + scroller.clientHeight; let n = 0; for (const j of jobs) for (const c of j.c) { if (wet && c.kind !== 'glass' && c.kind !== 'hose' && c.kind !== 'pipe') continue; if (Math.min(c.a.y, c.b.y) <= b && Math.max(c.a.y, c.b.y) >= t - 60) n++; } return n; } });
   // for the probes in development: a control worked by its id, drawn in parts or not (and what the boards leave down)
   if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) Object.assign(window as unknown as Record<string, unknown>, { __vsWork: (cid: string) => { const c = ctls.get(cid); return c ? machine.work(c) : 'none'; }, __vsDown: () => machine.down() });
 
@@ -601,6 +650,186 @@ export function openVerso(host: VersoHost): Verso {
     return true;
   };
 
+  // ── the run (Braz, 2026-11-29: "Clico nele, a página dá um scroll rápido para baixo, aí precisamos ver a técnica de
+  //    carregamento para quando chegar lá em baixo tudo esteja loadado, talvez usemos o 'scroll' como enganação para
+  //    load, meio em motion blur sabe, de velocidade"). The key under the carriage pressed, the panel runs to its foot
+  //    (at the foot, to its top): it gathers speed, and its speed comes over it in ink, the panel cut into thin
+  //    columns of paper with the drawing's ink drawn out down them, until nothing of it is seen but speed; under that,
+  //    the boards still to come are laid and the stretch it will land on is built first, a frame's room at a time;
+  //    then it lands, slowing, the speed leaving it, on parts that all stand. Nothing seen pops in: what is not built
+  //    is under the speed. (Never longer than 2.4 s under it, on the slowest machines: then it lands as it is.) And
+  //    what the key will run to next is built ahead in the idle moments: the other end, once it has landed; the foot,
+  //    its boards laid, as soon as the hand comes near the key.
+  type Runner = { dir: 1 | -1; t0: number; tPh: number; phase: 0 | 1 | 2; from: number; to: number; land: number; L: number; ranked: boolean; hold: number; laid: number; nP: number; nC: number };
+  let runner: Runner | null = null, runUp = false, lastRun: Record<string, number> | null = null;
+  const GO_MS = 300, LAND_MS = 760, HOLD_MIN = 240, HOLD_MAX = 2400;
+  const footOf = () => Math.max(0, B.H - viewH);
+  /** What the window passes over as it lands and stands on at the end (down: its last screens; up: its first). */
+  const landOf = (r: Runner): [number, number] => (r.dir > 0 ? [r.to - r.L - viewH * 0.1, r.to + viewH] : [r.to, r.to + r.L + viewH * 1.1]);
+  const spanOf = (c: Board['cables'][number]): [number, number] => [Math.min(c.a.y, c.b.y, ...(c.via ?? []).map((v) => v.y)), yMax(c)];
+  /** The parts and cables still to build over a stretch: a part standing in it (or a window above it, a tall one),
+   *  a cable crossing it. */
+  const pendingIn = (y0: number, y1: number) => {
+    let n = 0;
+    for (const j of jobs) { for (const q of j.s) { const yy = yOf(q); if (yy >= y0 - viewH * 0.6 && yy <= y1) n++; } for (const c of j.c) { const [a, b] = spanOf(c); if (b >= y0 && a <= y1) n++; } }
+    return n;
+  };
+  /** The stretch it lands on built before anything else: its cables (all of the way each runs) and every part they
+   *  and the stretch rest on, in stretches of their own at the head of what is to be built. */
+  const rankFor = (y0: number, y1: number) => {
+    const cs: Board['cables'] = [];
+    for (const j of jobs) for (let i = j.c.length - 1; i >= 0; i--) { const [a, b] = spanOf(j.c[i]); if (b >= y0 && a <= y1) cs.push(...j.c.splice(i, 1)); }
+    let a0 = y0, a1 = y1;
+    for (const c of cs) { const [a, b] = spanOf(c); a0 = Math.min(a0, a - 60); a1 = Math.max(a1, b + 60); }
+    const ps: Board['solids'] = [];
+    for (const j of jobs) for (let i = j.s.length - 1; i >= 0; i--) { const yy = yOf(j.s[i]); if (yy >= a0 - viewH * 0.6 && yy <= a1) ps.push(...j.s.splice(i, 1)); }
+    ps.sort((p, q) => yOf(p) - yOf(q));
+    const front: Job[] = [];
+    for (let i = 0; i < ps.length;) { const y0s = yOf(ps[i]), part: Board['solids'] = []; while (i < ps.length && Math.abs(yOf(ps[i]) - y0s) < 300) part.push(ps[i++]); front.push({ s: part, c: [], seal: true, y: y0s }); }
+    for (let i = 0; i < cs.length; i += 12) front.push({ s: [], c: cs.slice(i, i + 12), seal: true });
+    jobs.unshift(...front);
+    return [ps.length, cs.length];
+  };
+  /** Built in the frame, as much as its room allows (a stretch's seal ends the frame's building); and sealed before
+   *  what is built since the last seal grows heavy: the seal joins it all at once, and its cost goes with how much
+   *  there is (a stretch of the rack's water and busbars sealed in one went to 55 ms). */
+  const runPump = (ms: number, most = ms) => {
+    const S = solids; if (!S) return;
+    const t0 = performance.now();
+    while (jobs.length && performance.now() - t0 < ms) if (step(S) || sealOver(S, most)) break;
+  };
+  // the speed, drawn: its canvas over the panel, under the carriage
+  const sg = streak.getContext('2d');
+  let streakOn = false, sw = 0, sh = 0, sdpr = 1, sPaper = '#f3f2ee', sInk = '#0d0d0c';
+  const streakSize = () => {
+    sdpr = Math.min(2, devicePixelRatio || 1); sw = streak.clientWidth || innerWidth; sh = streak.clientHeight || innerHeight;
+    streak.width = Math.round(sw * sdpr); streak.height = Math.round(sh * sdpr);
+    const cs = getComputedStyle(el); sPaper = cs.getPropertyValue('--paper').trim() || sPaper; sInk = cs.getPropertyValue('--ink').trim() || sInk;
+  };
+  /** Speed in ink, \`d\` of the way to covering the panel, at \`v\` px/s: the panel cut into columns three pixels wide,
+   *  that share of them paper; down them the drawing's ink drawn out the way it runs, as far as it runs in a few frames.
+   *  No grey, no blur, nothing seen through: paper, ink, and the panel itself between. */
+  const drawStreak = (d: number, v: number) => {
+    if (!sg) return;
+    if (d <= 0.002) { if (streakOn) { sg.setTransform(1, 0, 0, 1, 0, 0); sg.clearRect(0, 0, streak.width, streak.height); streak.style.visibility = ''; streakOn = false; } return; }
+    if (!streakOn) { streak.style.visibility = 'visible'; streakOn = true; }
+    sg.setTransform(sdpr, 0, 0, sdpr, 0, 0);
+    sg.clearRect(0, 0, sw, sh);
+    sg.fillStyle = sPaper;
+    if (d >= 0.998) sg.fillRect(0, 0, sw, sh);
+    else { const cols = new Path2D(); for (let x = 0; x < sw; x += 3) if (Math.random() < d) cols.rect(x, 0, 3, sh); sg.fill(cols); }
+    const L = Math.min(sh * 0.7, Math.max(10, v * 0.045)), n = Math.round((sw / 4.5) * Math.min(1, 0.25 + d));
+    const ink = new Path2D();
+    for (let i = 0; i < n; i++) { const x = Math.floor(Math.random() * sw) + 0.5, y0 = Math.random() * (sh + L) - L, l = L * (0.3 + Math.random() * 0.9); ink.moveTo(x, y0); ink.lineTo(x, y0 + l); }
+    sg.strokeStyle = sInk; sg.lineWidth = 1; sg.stroke(ink);
+  };
+  const setRun = (at: number) => { const v = Math.max(0, Math.min(footOf(), at)); scroller.scrollTop = v; scrollAt = v; y = v; place(); };
+  const startRun = () => {
+    if (runner || !B || left) return;
+    const dir: 1 | -1 = runUp ? -1 : 1;
+    if (reduced) {
+      // (less motion asked for: there at once, the boards laid)
+      if (dir > 0) while (expN < 999 && layNext()) { /* laid */ }
+      if (dir > 0) expN = 999;
+      scrollTo(dir > 0 ? footOf() : 0); y = scrollAt = scroller.scrollTop; place();
+      runUp = dir > 0; syncRunKey();
+      return;
+    }
+    streakSize();
+    scroller.style.overflowY = 'hidden';
+    setPace('rest');
+    const now = performance.now();
+    runner = { dir, t0: now, tPh: now, phase: 0, from: scrollAt, to: dir > 0 ? footOf() : 0, land: scrollAt, L: viewH * 1.3, ranked: false, hold: 0, laid: 0, nP: 0, nC: 0 };
+  };
+  const out3 = (t: number) => 1 - (1 - t) ** 3, sm = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
+  const runFrame = (now: number) => {
+    const r = runner!, t = now - r.tPh;
+    if (r.phase === 0) {
+      // gathering speed: the panel seen, the speed coming over it
+      const dist = Math.abs(r.to - r.from), dA = Math.min(viewH * 0.9, Math.max(viewH * 0.3, dist * 0.2)), k = Math.min(1, t / GO_MS);
+      setRun(r.from + r.dir * dA * k * k * k);
+      drawStreak(k ** 1.5, (3 * dA * k * k) / (GO_MS / 1000));
+      if (k >= 1) { r.phase = 1; r.tPh = now; }
+      return;
+    }
+    if (r.phase === 1) {
+      drawStreak(1, 9000);
+      // under the speed: the boards still to come laid, one a frame (down: the foot is where the last one ends)
+      if (r.dir > 0 && expN < 999) {
+        const f0 = performance.now();
+        while (expN < 999 && (ahead.has(expN) || !worker || t > 900) && performance.now() - f0 < (coarse ? 10 : 14)) { if (!costed('lay', layNext)) expN = 999; }
+        r.to = footOf();
+        if (t < HOLD_MAX) return;
+      }
+      if (!r.ranked) { r.ranked = true; r.laid = t; r.L = Math.min(viewH, Math.abs(r.to - r.from) * 0.5); r.land = r.to - r.dir * r.L; const [a, b] = landOf(r); [r.nP, r.nC] = rankFor(a, b); setRun(r.land); return; }
+      // (nothing of the panel is seen under the speed: a fuller frame's room to build in)
+      runPump(coarse ? 14 : 18, coarse ? 10 : 14);
+      const [a, b] = landOf(r);
+      if ((t >= HOLD_MIN && !pendingIn(a, b)) || t >= HOLD_MAX) { r.phase = 2; r.tPh = now; r.hold = t; }
+      return;
+    }
+    // landing: slowing to the end, the speed leaving the panel; what is left to build, built in the frame's room
+    const k = Math.min(1, t / LAND_MS);
+    setRun(r.land + (r.to - r.land) * out3(k));
+    drawStreak(1 - sm(k / 0.5), (Math.abs(r.to - r.land) * 3 * (1 - k) ** 2) / (LAND_MS / 1000));
+    if (k >= 1) endRun(now);
+  };
+  const endRun = (now: number) => {
+    const r = runner!;
+    runner = null;
+    drawStreak(0, 0);
+    scroller.style.overflowY = '';
+    setPace('idle'); if (jobs.length) schedule();
+    runUp = r.dir > 0; syncRunKey();
+    // (the other end next, built ahead: the top from the foot; the foot, its boards laid, from the top; the reader's own
+    // scrolling sorts what is to build again only once it has gone a way from here)
+    orderedAt = y;
+    if (runUp) rankFor(0, viewH * 2.1); else layAll();
+    // (for the probes: how long, how long under the speed, what of the window is not built as it lands)
+    let parts = 0, cbs = 0;
+    for (const j of jobs) { for (const q of j.s) { const yy = yOf(q); if (yy >= y - 60 && yy <= y + viewH) parts++; } for (const c of j.c) { const [a, b] = spanOf(c); if (a <= y + viewH && b >= y - 60) cbs++; } }
+    const [ra, rb] = landOf(r);
+    lastRun = { ms: Math.round(now - r.t0), hold: Math.round(r.hold), laid: Math.round(r.laid), rankedParts: r.nP, rankedCables: r.nC, parts, cables: cbs, at: Math.round(y), foot: Math.round(footOf()), dir: r.dir, ra: Math.round(ra), rb: Math.round(rb) };
+  };
+  /** The key's arrow: up at the foot (the panel all laid, the window in its last screens), else down. */
+  const syncRunKey = () => { runBtn.toggleAttribute('data-up', runUp); runBtn.setAttribute('aria-label', runUp ? 'Run up to the top of the back' : 'Run down to the foot of the back'); };
+  // the key's travel, as the Back key's: down fast onto its floor, back up on its spring, a click each end
+  const rkRun = (t: number) => {
+    const dt = Math.min(0.032, rkT ? (t - rkT) / 1000 : 0.016);
+    rkT = t;
+    const k = rkTo ? 9000 : 2600, c = 2 * Math.sqrt(k) * (rkTo ? 0.95 : 0.38);
+    rkV += (k * (rkTo - rkP) - c * rkV) * dt; rkP += rkV * dt;
+    if (rkP >= 1) { rkP = 1; rkV = Math.min(0, rkV); }
+    if (rkP < -0.14) { rkP = -0.14; rkV = Math.max(0, rkV); }
+    rkAt(rkP);
+    if (Math.abs(rkTo - rkP) < 0.004 && Math.abs(rkV) < 0.05) { rkP = rkTo; rkAt(rkP); rkRaf = 0; rkT = 0; return; }
+    rkRaf = requestAnimationFrame(rkRun);
+  };
+  const pressRun = (down: boolean) => { if ((rkTo === 1) === down) return; rkTo = down ? 1 : 0; click(down); if (!rkRaf) { rkT = 0; rkRaf = requestAnimationFrame(rkRun); } };
+  runBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); (e.target as Element).setPointerCapture?.(e.pointerId); pressRun(true); });
+  runBtn.addEventListener('pointermove', (e) => { e.stopPropagation(); });
+  runBtn.addEventListener('pointerup', (e) => { e.stopPropagation(); pressRun(false); });
+  runBtn.addEventListener('pointercancel', () => pressRun(false));
+  runBtn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') pressRun(true); });
+  runBtn.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') pressRun(false); });
+  runBtn.addEventListener('click', (e) => { e.stopPropagation(); startRun(); });
+  // (the boards to come laid ahead, one in each idle moment, as soon as the hand comes near the key)
+  const layAll = () => {
+    if (runner || left) return;
+    // (all laid: the foot's last screens first in what is built in the idle moments)
+    if (expN >= 999) { if (!footRanked) { footRanked = true; rankFor(footOf() - viewH * 1.1, footOf() + viewH); orderedAt = scrollAt; schedule(); } return; }
+    idle(() => {
+      if (runner || expN >= 999 || left) return;
+      if (!ahead.has(expN) && worker) { window.setTimeout(layAll, 300); return; }
+      if (!layNext()) expN = 999;
+      layAll();
+    });
+  };
+  let footRanked = false;
+  for (const ev of ['pointerenter', 'focus'] as const) runBtn.addEventListener(ev, layAll, { passive: true });
+  if (DEVV) Object.assign(window, { __vsRunKey: () => startRun(), __vsRunning: () => (runner ? runner.phase : -1), __vsLastRun: () => lastRun,
+    __vsPendingAt: () => { const out: string[] = []; jobs.forEach((j, k) => { for (const c of j.c) { const [a, b] = spanOf(c); if (a <= y + viewH && b >= y - 60) out.push(\`job \${k}/\${jobs.length} \${c.id ?? c.kind} \${Math.round(a)}–\${Math.round(b)}\`); } }); return out; } });
+
   // ── where the panel is shown: it follows the scroll softly, drawing and parts together
   let y = scroller.scrollTop, lastY = y, speed = 0, shownT = '';
   // where the panel stands in the window; while the sheet is turned, turned with the camera (verso.ts turn(): the
@@ -626,6 +855,41 @@ export function openVerso(host: VersoHost): Verso {
   // ── the probe: what is under the hand, lit; what it will do, said
   let pointer: Pt | null = null, overCtl: Ctl | null = null, overPart: Part | null = null, said = '', saidAt = 0;
   let drag: { c: Ctl; x: number; y: number; a0: number; t0: number; moved: boolean; id: number } | null = null, down = false, capsOn = false;
+  // ── the keyboard as a keyboard (Braz, 2026-11-29: "o teclado quero ser capaz de clicar com o mouse e digitar
+  //    normalmente mesmo"): a key pressed with the hand goes down as the hand goes down and comes up as it lets go (a
+  //    finger's tap, down and up), and types what that key types on a real board: Shift for the next key, as a phone's
+  //    is (it stays down until then), Caps Lock on its lamp, a number's or a sign's shifted sign, Backspace one back,
+  //    Enter a fresh line, Tab and the space bar a space; on a phone's board 123 holds its top row to its numbers.
+  let shiftOnce: string | null = null, capsShift: string | null = null, numMode = false, kbdHeld: string | null = null;
+  /** A key that stays down after it is let go: Shift waiting for its key, Shift held for capitals, 123 on. */
+  const staysDown = (code: string) => code === shiftOnce || code === capsShift || (code === 'NumMode' && numMode);
+  const SHIFT_OF: Record<string, [string, string]> = { Backquote: ['\`', '~'], Minus: ['-', '_'], Equal: ['=', '+'], BracketLeft: ['[', '{'], BracketRight: [']', '}'], Backslash: ['\\\\', '|'], Semicolon: [';', ':'], Quote: ["'", '"'], Comma: [',', '<'], Period: ['.', '>'], Slash: ['/', '?'],
+    Digit1: ['1', '!'], Digit2: ['2', '@'], Digit3: ['3', '#'], Digit4: ['4', '$'], Digit5: ['5', '%'], Digit6: ['6', '^'], Digit7: ['7', '&'], Digit8: ['8', '*'], Digit9: ['9', '('], Digit0: ['0', ')'] };
+  const PAD: Record<string, string> = { NumpadAdd: '+', NumpadSubtract: '-', NumpadMultiply: '*', NumpadDivide: '/', NumpadDecimal: '.' };
+  const TOPROW: Record<string, string> = { KeyQ: '1', KeyW: '2', KeyE: '3', KeyR: '4', KeyT: '5', KeyY: '6', KeyU: '7', KeyI: '8', KeyO: '9', KeyP: '0' };
+  const typeIn = (ch: string) => { typed = (typed + ch).slice(-24); message = columns(\`  \${typed}  \`); msgAt = 0; };
+  /** One key of the drawn keyboard pressed: what it types (its cap's own travel is the caller's). */
+  const typeKey = (code: string) => {
+    // Shift: once, for the next key; twice, held (caps, as a phone's); once more, let go
+    if (/^Shift/.test(code)) {
+      if (capsShift) { solids?.key(capsShift, false); capsShift = null; capsOn = false; solids?.lamp('kbd:caps', false); return; }
+      if (shiftOnce) { capsShift = shiftOnce; shiftOnce = null; capsOn = true; solids?.lamp('kbd:caps', true); return; }
+      shiftOnce = code; return;
+    }
+    if (code === 'CapsLock') { capsOn = !capsOn; solids?.lamp('kbd:caps', capsOn); return; }
+    if (code === 'NumMode') { numMode = !numMode; if (!numMode) window.setTimeout(() => solids?.key('NumMode', false), 90); return; }
+    const shifted = !!shiftOnce;
+    if (shiftOnce) { const sk = shiftOnce; shiftOnce = null; window.setTimeout(() => solids?.key(sk, false), 90); }
+    if (code === 'Backspace') { typed = typed.slice(0, -1); message = columns(\`  \${typed}  \`); msgAt = 0; return; }
+    if (code === 'Enter' || code === 'NumpadEnter') { typed = ''; message = columns('  '); msgAt = 0; return; }
+    if (code === 'Space' || code === 'Tab') { typeIn(' '); return; }
+    const L = /^Key([A-Z])$/.exec(code)?.[1];
+    if (L) { typeIn(numMode && TOPROW[code] ? TOPROW[code] : capsOn !== shifted ? L : L.toLowerCase()); return; }
+    const nd = /^Numpad(\\d)$/.exec(code)?.[1];
+    if (nd) { typeIn(nd); return; }
+    if (SHIFT_OF[code]) { typeIn(SHIFT_OF[code][shifted ? 1 : 0]); return; }
+    if (PAD[code]) typeIn(PAD[code]);
+  };
   // the notes' pencil, in the hand (the pad's id) or not; the line being written
   let penHeld: string | null = null, writing: number | null = null;
   const padOf = (c: Ctl) => c.id.replace(/-(pencil|paper)$/, '-notes');
@@ -779,6 +1043,15 @@ export function openVerso(host: VersoHost): Verso {
     if ((e.target as Element).closest('button, a, .vs-sr')) return;
     down = true;
     const c = hitAt(e);
+    // a key of the keyboard: down now, typing as it goes down; up as the hand lets go (release)
+    if (c?.act === 'kbd' && solids && !penHeld) {
+      const rb = el.getBoundingClientRect(), code = solids.keyAt(e.clientX - rb.left, scroller.scrollTop + e.clientY - rb.top);
+      if (code) {
+        e.preventDefault(); el.setPointerCapture(e.pointerId); scroller.focus({ preventScroll: true });
+        kbdHeld = code; solids.key(code, true); typeKey(code); read();
+        return;
+      }
+    }
     const sheet = sheetUnder(e);
     if (sheet && solids && !penHeld && c?.kind !== 'pencil') {
       // a sheet of the notes, taken: by a corner it folds back, by its middle it goes where the hand goes
@@ -813,6 +1086,7 @@ export function openVerso(host: VersoHost): Verso {
   const onUp = (e: PointerEvent) => { if (e.pointerType !== 'touch') release(e); };
   /** What a hand (or a finger's tap) letting go does where it lets go. */
   const release = (e: PointerEvent) => {
+    if (kbdHeld) { const k = kbdHeld; kbdHeld = null; down = false; if (!staysDown(k)) solids?.key(k, false); try { el.releasePointerCapture(e.pointerId); } catch { /* released */ } read(); return; }
     if (writing !== null && penHeld && solids) { solids.write(penHeld, 'up', 0, 0); try { el.releasePointerCapture(writing); } catch { /* released */ } writing = null; down = false; read(); return; }
     {
       // the pencil: picked up from where it lies; put down again wherever the hand lets it go off the paper
@@ -831,15 +1105,13 @@ export function openVerso(host: VersoHost): Verso {
     }
     if (d) { try { el.releasePointerCapture(d.id); } catch { /* released */ } if (d.moved) { read(); return; } }
     const c = hitAt(e) ?? d?.c ?? null;
-    // the keyboard pressed with the hand: the key under it goes down and comes back, and types as a key does
+    // the keyboard tapped with a finger: the key under it goes down and comes back, and types as a key does
     if (c?.act === 'kbd' && solids) {
       const rb = el.getBoundingClientRect(), code = solids.keyAt(e.clientX - rb.left, scroller.scrollTop + e.clientY - rb.top);
       if (code) {
-        solids.key(code, true); window.setTimeout(() => solids?.key(code, false), 130);
-        const ch = /^Key([A-Z])$/.exec(code)?.[1] ?? /^(?:Digit|Numpad)(\\d)$/.exec(code)?.[1] ?? ({ Space: ' ', Minus: '-', Period: '.', Slash: '/', NumpadDecimal: '.', NumpadDivide: '/', NumpadSubtract: '-' } as Record<string, string>)[code];
-        if (ch) { typed = (typed + (capsOn ? ch : ch.toLowerCase())).slice(-24); message = columns(\`  \${typed}  \`); msgAt = 0; }
-        if (code === 'Backspace') typed = typed.slice(0, -1);
-        if (code === 'CapsLock') { capsOn = !capsOn; solids.lamp('kbd:caps', capsOn); }
+        solids.key(code, true);
+        typeKey(code);
+        if (!staysDown(code)) window.setTimeout(() => solids?.key(code, false), 130);
       }
       read();
       return;
@@ -891,6 +1163,7 @@ export function openVerso(host: VersoHost): Verso {
       tell('Turn it');
     } else { const sk2 = stickerUnder(ev, c); if (sk2 || sheetUnder(ev)) tell(sk2?.act === 'take' ? 'Touch and drag to pick it up' : 'Touch and drag to peel'); }
   };
+  if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) Object.assign(window, { __vsTyped: () => typed, __vsSaid: () => said });
   if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __vsFinger?: unknown }).__vsFinger = () => (finger ? { mode: finger.mode, on: finger.on } : null);
   /** A finger left a moment on a sticker, a strip of tape or a sheet: it has it, lifted under the finger. */
   const takeAt = () => {
@@ -1065,8 +1338,9 @@ export function openVerso(host: VersoHost): Verso {
   };
   const onKey = (e: KeyboardEvent) => {
     if ((e.target as Element).closest?.('.vs-sr')) return;
-    if (e.key.length === 1 && /[a-z0-9 .:/-]/i.test(e.key) && e.key !== 'v' && !e.metaKey && !e.ctrlKey) { typed = (typed + e.key).slice(-24); message = columns(\`  \${typed}  \`); msgAt = 0; }
-    if (e.key === 'Backspace') typed = typed.slice(0, -1);
+    if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) { if (e.key === ' ') e.preventDefault(); typeIn(e.key); }
+    if (e.key === 'Backspace') { typed = typed.slice(0, -1); message = columns(\`  \${typed}  \`); msgAt = 0; }
+    if (e.key === 'Enter') { typed = ''; message = columns('  '); msgAt = 0; }
     solids?.key(e.code, true);
   };
   const onSr = (e: MouseEvent) => { const b = (e.target as Element).closest<HTMLElement>('[data-go]'); if (b) go(b.dataset.go!); };
@@ -1114,14 +1388,16 @@ export function openVerso(host: VersoHost): Verso {
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
+    if (runner) runFrame(now);
     const target = scrollAt, VH = viewH;
     // (under a finger the board keeps to the finger: three quarters of the way each frame, where a desk's wheel is
     // followed softly. It was 34 until 2026-11-28, a frame and a half behind the finger: "super travado")
     y += (target - y) * (1 - Math.exp(-dt * (coarse ? 80 : 11)));
     if (Math.abs(target - y) < 0.2) y = target;
     place();
-    for (const sh of sheets) { const on = sh.y1 > y - VH && sh.y0 < y + VH * 2; if (on !== sh.on) { sh.on = on; sh.el.style.display = on ? '' : 'none'; } }
-    reorder(target, VH);
+    // (while it runs, a sheet shown or put away a frame at a time: a board's drawing shown is a frame's work)
+    for (let n = 0, i = 0; i < sheets.length; i++) { const sh = sheets[i], on = sh.y1 > y - VH && sh.y0 < y + VH * 2; if (on !== sh.on) { if (runner && on && n++) continue; sh.on = on; sh.el.style.display = on ? '' : 'none'; } }
+    if (!runner) reorder(target, VH); // (while it runs, what it lands on is built first: rankFor)
     speed += (Math.min(Math.abs(y - lastY) / Math.max(dt, 1 / 120), 6000) - speed) * 0.08; lastY = y;
     const inView = (y0: number, y1: number) => y1 > y - 40 && y0 < y + VH + 40;
     const sec = Math.floor(Date.now() / 1000);
@@ -1210,6 +1486,8 @@ export function openVerso(host: VersoHost): Verso {
     const ch = B.chapters.find((c) => y + VH / 2 >= c.y && y + VH / 2 < c.y + c.h)?.id ?? 'boot';
     machine.frame({ now, dt, y, VH, H: B.H, speed, chapter: ch, typed }, rpm);
     grow();
+    // (the run key's arrow: up once the reader is at the foot by any way, down again a few screens up)
+    if (!runner) { const fo = footOf(), atFoot = expN >= 999 && scrollAt > fo - VH * 1.5; if (atFoot !== runUp && (atFoot || scrollAt < fo - VH * 3)) { runUp = atFoot; syncRunKey(); } }
     // the hand leaves the cables alone while the panel runs under it (it only lifts them when the panel is still)
     solids?.frame(dt, y, rpm, speed > 140 ? null : pointer, B.H);
   };

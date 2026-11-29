@@ -14,7 +14,7 @@ var e=`// ───────────────────────�
 // (Braz, 2026-11-28: "quase como um LLM mas sem AI… tudo com humor e carinho"). What he thinks is answered with his own
 // sentences, from the pieces Articles keeps (ask-said.json, read when the line is first used).
 // ─────────────────────────────────────────────────────────────────────────────
-import { resume, cases, story, site, notes, experiments, work, live, articles, contact, people, type Article, type CaseId, type Section } from './content';
+import { resume, kit as KIT, cases, story, site, notes, experiments, work, live, articles, contact, people, type Article, type CaseId, type Section } from './content';
 import { GLOSS } from './askself';
 import { bankIntent, bankFollow, bankControl, bankSay, bankAnother, bankRefs, bankFallback, bankCare, BANK_ENGINE, bankGroup } from './askbank';
 import { chat, away, subjectOf, langOf, type Kit, type Lang } from './asktalk';
@@ -213,8 +213,14 @@ const TOOLS: Array<{ name: string; alias: string[] }> = [
   ['Cartwheel', 'cartwheel'], ['Blender', 'blender'], ['Claude Code', 'claude code'], ['Claude', 'claude|anthropic'], ['VS Code', 'vs code|vscode|visual studio code'],
   ['Figma', 'figma'], ['After Effects', 'after effects'], ['Photoshop', 'photoshop'], ['Illustrator', 'illustrator'], ['Three.js', 'three.js|threejs|three js'],
   ['React', 'react'], ['Swift', 'swift|swiftui'], ['Xcode', 'xcode'], ['Electron', 'electron'], ['WebGL', 'webgl'], ['Fluent Flex', 'fluent flex|fluent'],
-  ['Manifold', 'manifold'], ['QuadriFlow', 'quadriflow'], ['xatlas', 'xatlas'], ['Readymag', 'readymag'], ['Copilot', 'copilot'], ['Unreal Engine', 'unreal engine|unreal'],
+  ['Manifold', 'manifold'], ['QuadriFlow', 'quadriflow'], ['xatlas', 'xatlas'], ['Readymag', 'readymag'], ['GitHub Copilot', 'github copilot'], ['Copilot', 'copilot'], ['Unreal Engine', 'unreal engine|unreal'],
+  // (his list, 2026-11-29: content.ts, kit)
+  ['Premiere Pro', 'premiere pro|premiere|adobe premiere'], ['Plasticity', 'plasticity'], ['Lovable', 'lovable'],
 ].map(([name, a]) => ({ name, alias: a.split('|') }));
+/** The group of his list a tool is in (content.ts, kit), and the others in it. */
+const kitOf = (name: string) => { const g = KIT.find((x) => x.list.includes(name)); return g ? { k: g.k, others: g.list.filter((t) => t !== name) } : undefined; };
+/** His list, said: each group with what it is for. */
+const kitSaid = (pt: boolean) => KIT.map((g) => \`\${and(g.list, pt ? 'e' : 'and')} \${pt ? ({ 'AI and code': 'em AI e código', Design: 'em design', '3D': 'em 3D' } as Record<string, string>)[g.k] ?? \`em \${g.k}\` : \`for \${g.k === 'AI and code' ? 'AI and code' : g.k === '3D' ? '3D' : g.k.toLowerCase()}\`}\`).join('; ');
 
 // ── Every sentence the site prints, with where it stands ─────────────────────
 
@@ -435,7 +441,7 @@ const PEOPLE: Person[] = (() => {
   const by = new Map<string, Person>(), taken = new Set([...CASES.map((id) => fold(cases[id].name)), ...PLACES.map((x) => fold(x.name))]);
   for (const x of SENTS) {
     if (x.field !== 'credits' && x.field !== 'place') continue;
-    for (const m of x.s.matchAll(/[A-Z][a-zà-ÿ]+(?: (?:[A-Z][a-zà-ÿ]+|de|da|do|De|Da|Do)){1,2}(?![a-zà-ÿ])/g)) {
+    for (const m of x.s.matchAll(/(?<![A-Za-zà-ÿ])[A-Z][a-zà-ÿ]+(?: (?:[A-Z][a-zà-ÿ]+|de|da|do|De|Da|Do)){1,2}(?![a-zà-ÿ])/g)) { // (from a word's start: "GitHub Copilot" read as a "Hub Copilot" until 2026-11-29)
       const name = m[0], f = fold(name);
       if (NOT_PEOPLE.has(f) || taken.has(f) || /^(the|on|in|at|one|two|during|with|made|built|films|pictures|launch|uber|microsoft|ebay|nubank) /.test(f)) continue;
       const one = by.get(f) ?? { name, f, last: f.split(' ').pop()!, at: [] };
@@ -945,7 +951,7 @@ function answer(raw: string, st: AskState): Reply {
     const pg = to.find(([names]) => names.includes(bare));
     if (pg) return { say: pg[1], go: pg[2] };
     if (exact(q, ['on the home', 'home page', 'homepage', 'na home', 'the home', 'a home']) && exact(q, ['what', 'whats', 'o que', 'que']))
-      return { say: T('The home, top to bottom: his sentence, the reel, this line, About and three figures, the marks, selected work, selected experiments, four facts set large and the way to Work.', 'A home, de cima a baixo: a frase dele, o reel, esta linha, About e três números, as marcas, trabalhos escolhidos, experimentos escolhidos, quatro fatos em letras grandes e o caminho para Work.'), rows: [{ t: 'About', d: 'Who, in a paragraph', act: { k: 'stop', id: 'about' } }, EXPERIENCE, { t: 'Work', d: 'The cases and the studies', act: { k: 'work' } }] };
+      return { say: T('The home, top to bottom: his sentence, the reel, this line, About and three figures, the marks, selected work, selected experiments, a last paragraph, and Work, Articles and About set large.', 'A home, de cima a baixo: a frase dele, o reel, esta linha, About e três números, as marcas, trabalhos escolhidos, experimentos escolhidos, um último parágrafo, e Work, Articles e About em letras grandes.'), rows: [{ t: 'About', d: 'Who, in a paragraph', act: { k: 'stop', id: 'about' } }, EXPERIENCE, { t: 'Work', d: 'The cases and the studies', act: { k: 'work' } }] };
   }
 
   // ── What he has written (Articles): a piece by its title, the page; and what the site keeps no record of
@@ -1332,10 +1338,12 @@ function answer(raw: string, st: AskState): Reply {
     const set = filtered(q, kinds, placeJ, years, tool), label = describeFilter(kinds, placeJ, years, tool);
     // a tool named is the question, whatever kind of work its name also says (three.js, webgl)
     if (tool !== undefined && (!kinds.length || kinds.every((k) => k.k === 'code'))) {
-      const at = TOOL_IN[tool];
-      if (!at.length) return { say: \`\${TOOLS[tool].name}: no case names it.\`, rows: [LINKEDIN] };
+      const at = TOOL_IN[tool], name = TOOLS[tool].name, g = kitOf(name);
+      const yn = /^ (does|do|did|is|can|could|has|have|would|ele|sabe|usa|conhece|ja|manja) /.test(q.f); // a yes or no
+      const onList = g ? T(\`\${yn ? 'Yes, ' : ''}\${name} is on his résumé, with \${and(g.others)}.\`, \`\${yn ? 'Sim, ' : ''}\${name} está no currículo dele, com \${and(g.others, 'e')}.\`) : '';
+      if (!at.length) return g ? { say: onList, rows: [RESUME, RESUME_PAGE] } : { say: \`\${name}: no case names it.\`, rows: [LINKEDIN] };
       const byCase = [...new Set(at.map((x) => x.id))];
-      return { say: \`\${TOOLS[tool].name}, as the cases name it: \${at[0].s.s}\`, rows: listed(byCase.map((x) => caseRow(x, p)), TOOLS[tool].name) };
+      return { say: g ? \`\${onList} \${T('A case names it', 'Um case cita')}: \${at[0].s.s}\` : \`\${name}, as the cases name it: \${at[0].s.s}\`, rows: listed([...byCase.map((x) => caseRow(x, p)), ...(g ? [RESUME] : [])], name) };
     }
     const kw = new Set(kinds.flatMap((k) => k.ask.filter((w) => !w.includes(' ')).map(stem)));
     const says = (t: string) => words(t).some((w) => kw.has(stem(w)));
@@ -1383,11 +1391,11 @@ function answer(raw: string, st: AskState): Reply {
     return { say: 'A multidisciplinary creative being, designing product, for people. The work keeps one shape: give a company a visual language, then carry it into everything it makes.', rows: KINDS.slice(0, 6).map((k) => ask(k.label)) };
   }
   if (['who is this', 'whos this', 'who is that', 'whos that', 'who dis'].includes(q.ws.join(' ')) || any(q, ['who is this guy', 'whos this guy', 'whos he', 'his deal', 'his story', 'his background', 'background', 'biography', 'bio', 'tell me about him', 'more about him', 'what is he like', 'whats he like', 'como ele e', 'historia dele', 'trajetoria dele', 'quem e esse cara', 'quem e esse', 'fala dele', 'me fala dele', 'who is he', 'who is braz', 'his name', 'quem e ele', 'quem e o braz', 'about him', 'sobre ele', 'tell me about braz', 'who made this site', 'quem fez o site', '30 second', '30 seconds', 'short version', 'quick version', 'elevator pitch', 'in short', 'tldr', 'tl dr', 'in a nutshell', 'resumo dele', 'versao curta', 'em resumo'])) {
-    return { say: \`\${story.name}, \${story.role}, in \${story.place}. In his words: “\${clean(story.lead)}”\`, rows: [{ t: 'About', d: 'Who, in a paragraph', act: { k: 'stop', id: 'about' } }, EXPERIENCE] };
+    return { say: \`\${story.name}, \${story.role}, in \${story.office.split(',')[0]}; he lives in \${story.place}. In his words: “\${clean(story.lead)}”\`, rows: [{ t: 'About', d: 'Who, in a paragraph', act: { k: 'stop', id: 'about' } }, EXPERIENCE] };
   }
   if (any(q, ['been up to', 'up to lately', 'lately', 'ultimamente', 'anda fazendo', 'tem feito', 'now', 'current', 'currently', 'today', 'atual', 'atualmente', 'hoje', 'where does he work', 'onde trabalha', 'position', 'cargo', 'title', 'what does he do', 'o que ele faz', 'role', 'job', 'day to day', 'daily', 'dia a dia', 'nowadays', 'these days', 'hoje em dia', 'actually do', 'really do', 'working on', 'works on', 'esta trabalhando', 'trabalhando em', 'trabalhando no', 'trabalha com o que', 'com o que ele trabalha', 'com que ele trabalha', 'for a living', 'faz da vida', 'occupation', 'ocupacao'])) {
     const pl = PLACES.find((x) => x.now) ?? PLACES[0]; focus({ k: 'place', i: PLACES.indexOf(pl) });
-    return { say: \`\${story.role}, in \${story.place}, since \${pl.from}. \${told(pl.text)}\`, rows: [EXPERIENCE, ask('Where has he worked?')] };
+    return { say: \`\${story.role}, in \${story.office}, since \${pl.from}. \${told(pl.text)}\`, rows: [EXPERIENCE, ask('Where has he worked?')] };
   }
   if (any(q, ['years', 'experience', 'how long', 'since', 'seniority', 'senior', 'anos', 'experiencia', 'quanto tempo', 'desde', 'when did he start', 'started', 'quando comecou', 'comecou'])) {
     const f = story.facts.find((x) => /year/i.test(x.k));
@@ -1590,6 +1598,9 @@ function answer(raw: string, st: AskState): Reply {
     if (aboutHim && !pron && nothing && X(['programming languages', 'programming language', 'what languages does he code', 'languages does he program', 'program in', 'programs in', 'code in', 'codes in', 'programa em que', 'em que linguagem', 'linguagens de programacao', 'linguagem de programacao', 'what software', 'which software', 'what tools', 'which tools', 'what programs', 'which programs', 'what does he use', 'his tools', 'his stack', 'his setup', 'tool stack', 'toolkit', 'what apps does he use', 'que ferramentas', 'quais ferramentas', 'que programas', 'quais programas', 'o que ele usa', 'softwares', 'que software'])) {
       const top = TOOLS.map((t, i) => ({ t, n: new Set(TOOL_IN[i].map((x) => x.id)).size })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 7);
       const d3 = split((story.notes.items as Array<{ k: string; text: string }>).find((x) => /3D/.test(x.k))?.text ?? '')[0];
+      // (his list since 2026-11-29: "ferramentas são importantes até certo ponto, já que hoje em dia o mundo é da AI")
+      const roads = split(contact.parts.find((x) => x.k === 'Tools')?.text.join(' ') ?? '').find((x) => /roads/.test(x));
+      if (KIT.length) return { say: T(\`He works in \${kitSaid(false)}.\${roads ? \` In his words: “\${roads}”\` : ''}\`, \`Ele trabalha com \${kitSaid(true)}.\${roads ? \` Nas palavras dele: “\${roads}”\` : ''}\`), rows: [RESUME, ...top.slice(0, 3).map((x) => ask(x.t.name, count(x.n, 'case')))] };
       if (top.length) return { say: T(\`The cases name \${and(top.map((x) => x.t.name))}.\${d3 ? \` In his words: “\${d3}”\` : ''}\`, \`Os cases citam \${and(top.map((x) => x.t.name), 'e')}.\${d3 ? \` Nas palavras dele: “\${d3}”\` : ''}\`), rows: top.slice(0, 5).map((x) => ask(x.t.name, count(x.n, 'case'))) };
     }
 
@@ -1631,7 +1642,7 @@ function answer(raw: string, st: AskState): Reply {
       return { say: T(\`He’s on \${soc.label}: \${row(soc).d}.\`, \`Ele está no \${soc.label}: \${row(soc).d}.\`), rows: [row(soc), ...site.social.filter((x) => x !== soc).map(row), CONTACT] };
     }
     const NETS: Record<string, string> = { twitter: 'Twitter', github: 'GitHub', dribbble: 'Dribbble', tiktok: 'TikTok', facebook: 'Facebook', threads: 'Threads', bluesky: 'Bluesky', mastodon: 'Mastodon', vimeo: 'Vimeo', substack: 'Substack', pinterest: 'Pinterest', twitch: 'Twitch', discord: 'Discord', telegram: 'Telegram', youtube: 'YouTube', medium: 'Medium', snapchat: 'Snapchat' };
-    const net = Object.keys(NETS).find((k) => q.ws.includes(k));
+    const net = tool === undefined ? Object.keys(NETS).find((k) => q.ws.includes(k)) : undefined; // ("github copilot" is a tool, not a network)
     if ((net || X(['social media', 'socials', 'social networks', 'redes sociais', 'rede social', 'where can i follow', 'follow him', 'seguir ele', 'onde sigo', 'onde eu sigo'])) && free && !kinds.length && q.terms.length <= 4) {
       const venue = net ? articles.list.filter((a) => fold(a.venue) === net) : [];
       const none = net && !venue.length ? T(\`No \${NETS[net]} on the site. \`, \`\${NETS[net]} não está no site. \`) : '';
@@ -1641,7 +1652,7 @@ function answer(raw: string, st: AskState): Reply {
 
     // ── His title now, and the ones before; how many people (the site gives none); where he began
     if (aboutHim && !pron && free && !/ (there|la|ali|then|na epoca|at the time) /.test(q.f) && X(['title', 'job title', 'his title', 'level', 'his level', 'what level', 'seniority', 'grade', 'rank', 'cargo', 'cargo dele', 'nivel', 'titulo', 'titles', 'cargos'])) {
-      return { say: T(\`\${story.role}, in \${story.place}, since \${now.from}. Before: \${and(before.map((x) => \`\${x.role} at \${x.name}\`))}.\`, \`\${story.role}, em \${story.place}, desde \${now.from}. Antes: \${before.map((x) => \`\${x.role}, \${x.name}\`).join('; ')}.\`), rows: [EXPERIENCE] };
+      return { say: T(\`\${story.role}, in \${story.office}, since \${now.from}. Before: \${and(before.map((x) => \`\${x.role} at \${x.name}\`))}.\`, \`\${story.role}, em \${story.office}, desde \${now.from}. Antes: \${before.map((x) => \`\${x.role}, \${x.name}\`).join('; ')}.\`), rows: [EXPERIENCE] };
     }
     if (free && X(['how many people', 'how many reports', 'direct reports', 'team size', 'size of his team', 'how big is his team', 'how big was his team', 'headcount', 'quantas pessoas', 'tamanho do time', 'tamanho da equipe', 'quantos liderados'])) {
       return { say: \`\${T('The site gives no headcount. What it does say:', 'O site não dá o tamanho das equipes. O que ele diz:')} \${LED}\`, rows: before.map(placeRow) };
@@ -1747,7 +1758,7 @@ function yearsSaid(lang: Lang): string {
   const f = story.facts.find((x) => /year/i.test(x.k)), n = f?.n ?? String(NOW - 2005);
   return lang === 'pt' ? \`\${n} anos de design: ele começou em 2005, na faculdade de design gráfico da PUC Goiás, com estágios numa agência de publicidade e num jornal.\` : \`\${n} years in design: he began in 2005, studying graphic design at PUC Goiás, with internships at an advertising agency and a newspaper.\`;
 }
-/** The hour where he is based (Redmond, WA: Pacific time), said. */
+/** The hour where he is based (Seattle, WA: Pacific time), said. */
 function hisTime(lang: Lang): string {
   const d = new Date(), hm = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
   const day = new Intl.DateTimeFormat(lang === 'pt' ? 'pt-BR' : 'en-US', { timeZone: 'America/Los_Angeles', weekday: 'long' }).format(d);
