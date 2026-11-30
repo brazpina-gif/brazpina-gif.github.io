@@ -154,8 +154,9 @@ export const places: Record<string, string> = {
 
 export const site = {
   name: 'Braz De Pina',
-  // Google Analytics 4's measurement id (G-…): empty, nothing is counted and nothing is fetched (track.ts)
-  ga: '',
+  // Google Analytics 4's measurement id (track.ts; counted on brazdepina.com only). His property, made in his Google
+  // account; handed over 2026-11-30 ("o que você precisa para ativar meu analytics?"). Empty: nothing counted or fetched.
+  ga: 'G-KHPLS49JP5',
   // What stands at the top left of every sheet in place of the name (Braz, 2026-11-26: the address already says who)
   email: 'oi@brazdepina.com',
   // How the site and its words were made (Braz, 2026-11-28: "O site como o texto foram criados com o suporte de IA, mas
