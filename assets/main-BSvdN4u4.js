@@ -6,6 +6,7 @@ import { stageHigh } from './uistage';
 import { mountAsk, OPEN } from './askui';
 import type { Act } from './ask';
 import { diagramHtml, fitDiagram } from './diagram';
+import { track } from './track';
 import { isGraph, isUnder, underOf } from './flow';
 import { coverSvg, COVER_A } from './artcover';
 import { mountLive } from './artlive';
@@ -3856,13 +3857,13 @@ function sizeIsle(): void {
   // what stands free beside it, the address at the left and Backend at the right: the island in the middle clears the
   // wider; where it cannot, the address gives way, and on the narrowest Backend is its dot alone
   const beside = (w: number) => W - 2 * (m + w + air), room = W - 2 * m;
-  nav.removeAttribute('data-bedot');
+  // (Backend is its sign on a desk too, the one a phone's head carries: Braz, 2026-11-29, "vamos substituir a palavra
+  //  back end na versão desktop pelo mesmo ícone que você usou no mobile, achei bem bom"; its word stays where the bar
+  //  is read as text and in its name for a screen reader)
+  nav.setAttribute('data-bedot', '');
   let clear = beside(Math.max(navName.offsetWidth, beSw.offsetWidth));
   const named = w0 <= clear;
-  if (!named) {
-    clear = beside(beSw.offsetWidth);
-    if (w0 > clear) { nav.setAttribute('data-bedot', ''); clear = beside(beSw.offsetWidth); }
-  }
+  if (!named) clear = beside(beSw.offsetWidth);
   // the step up at rest (styles.css, data-big): the reading size over the small one, as far as the island and what
   // stands beside it hold it in the window; on a phone, where the two sizes are one, none
   const ratio = (parseFloat(rootStyle.getPropertyValue('--ps-fs')) || G.size) / G.size;
@@ -5117,6 +5118,7 @@ syncDrift();
 reducedMQ.addEventListener('change', syncDrift);
 
 body.dataset.view = 'home';
+track();
 setNavHeight();
 relayout();
 

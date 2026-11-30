@@ -154,6 +154,8 @@ export const places: Record<string, string> = {
 
 export const site = {
   name: 'Braz De Pina',
+  // Google Analytics 4's measurement id (G-…): empty, nothing is counted and nothing is fetched (track.ts)
+  ga: '',
   // What stands at the top left of every sheet in place of the name (Braz, 2026-11-26: the address already says who)
   email: 'oi@brazdepina.com',
   // How the site and its words were made (Braz, 2026-11-28: "O site como o texto foram criados com o suporte de IA, mas
@@ -2297,23 +2299,19 @@ export const contact = {
       // (2026-11-29, the last review: "In twenty years" left this sentence; the page's own first sentence has just said it)
       'I’ve made brand identities, a book, campaigns, product interfaces, design systems, 3D objects and software. I’ve always been more curious than specialized, and I’m proud to be a generalist.',
     ] },
-    { k: 'Tools', when: 'What I use', after: true, text: [
-      // (his words above: "não só Plasticity, Blender, C4D… tudo são ferramentas apenas, como IA, ferramentas como estradas
-      // que guio para chegar no meu caminho")
-      'I model hard surfaces in Plasticity, Blender and Cinema 4D, among others. All of them are only tools, and so is AI: roads I drive to get where I’m going.',
-    ] },
-    { k: 'Ideas', when: 'With AI', after: true, text: [
-      // (his words above. The last review, 2026-11-29. Braz: "achei a parte do Dostoiévski meio pretensioso, cabe a você
-      // julgar se estou errado". He is right, and the sentence is out ("In The Idiot, Dostoevsky is merciless with the
-      // ambition to think something original."): a claim of modesty followed at once by a great name reads as the
-      // opposite of modesty (humblebragging is taken as insincere and liked less than a plain statement: Sezer, Gino and
-      // Norton, JPSP 2018); it leans on an authority for a position that is his own and needs none; and the passage
-      // itself (part four, chapter one) laughs at the ordinary man who strains to seem original, which is the risk of
-      // quoting it. Dostoevsky stays where he is a fact: DOS, which counts his sixteen works chapter by chapter.
-      // Also then: "A multitude of things comes into existence this way, and that is where I found AI" (his Portuguese
-      // word for word, grand in English) said plainly, his images kept: ideas that float, that he fishes out.)
-      'A lot of different things get made this way, and it is where I found my place with AI. It turns the ideas that float past, the ones I fish out, into real things.',
-      'I make no claim that they are unique, and I don’t ask whether they are original. I mix all of this, and it matters to me as much as my career.',
+    // Tools and Ideas made one part on 2026-11-29 (the two as they stood: backups/content.2026-11-29-before-ideas.ts).
+    // Braz: "os textos, eu gosto, mas acho meio dated falar de tools, e especificamente de AI, acho que dá para
+    // misturar ali e falar mais sobre ideias e tal, dá um toque que as ferramentas que uso são as estradas e todo dia
+    // muda: Illustrator, Figma, C4D, Blender, Plasticity, Claude Code, etc." So: the ideas first, in his images (they
+    // float, he fishes them out); the tools named once, as the roads, and as what changes; AI no longer a subject of
+    // its own, one of the roads in the list. The roads sentence stands by itself: the résumé prints it after Hybrid
+    // (scripts/resume.mjs) and Ask quotes it (ask.ts).
+    // Kept from the last review of that day: no great name beside the modest claim (Dostoevsky left it: "achei a parte
+    // do Dostoiévski meio pretensioso"), and his Portuguese said plainly, never word for word into grand English.
+    { k: 'Ideas', when: 'Before the tools', after: true, text: [
+      'Ideas float past all the time. I fish some out and make them into real things.',
+      'The tools are roads I drive to get where I’m going, and the roads change every day: Illustrator, Figma, Cinema 4D, Blender, Plasticity, Claude Code, whatever comes next.',
+      'I make no claim that the ideas are unique, and I don’t ask whether they are original. I mix all of this, and it matters to me as much as my career.',
     ] },
   ] as AboutPart[],
   // what he is open to, at the foot, as he asked on 2026-11-27 ("aberto a conversar, palestras e mentoria de uma forma

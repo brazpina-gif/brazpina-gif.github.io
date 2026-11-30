@@ -70,7 +70,7 @@ I co-founded the studio and led it as creative director. We launched more than a
 
 I’ve made brand identities, a book, campaigns, product interfaces, design systems, 3D objects and software. I’ve always been more curious than specialized, and I’m proud to be a generalist.
 
-I model hard surfaces in Plasticity, Blender and Cinema 4D, among others. All of them are only tools, and so is AI: roads I drive to get where I’m going.
+The tools are roads I drive to get where I’m going, and the roads change every day: Illustrator, Figma, Cinema 4D, Blender, Plasticity, Claude Code, whatever comes next.
 
 ## Education
 
@@ -111,4 +111,4 @@ English, Portuguese
 
 ---
 Portfolio: https://brazdepina.com · PDF: https://brazdepina.com/resume/Braz-De-Pina-Resume.pdf · JSON: https://brazdepina.com/resume/resume.json
-Updated 2026-11-29
+Updated 2026-11-30

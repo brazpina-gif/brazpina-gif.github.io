@@ -1599,7 +1599,7 @@ function answer(raw: string, st: AskState): Reply {
       const top = TOOLS.map((t, i) => ({ t, n: new Set(TOOL_IN[i].map((x) => x.id)).size })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 7);
       const d3 = split((story.notes.items as Array<{ k: string; text: string }>).find((x) => /3D/.test(x.k))?.text ?? '')[0];
       // (his list since 2026-11-29: "ferramentas são importantes até certo ponto, já que hoje em dia o mundo é da AI")
-      const roads = split(contact.parts.find((x) => x.k === 'Tools')?.text.join(' ') ?? '').find((x) => /roads/.test(x));
+      const roads = split(contact.parts.flatMap((x) => x.text).join(' ')).find((x) => /roads/.test(x));
       if (KIT.length) return { say: T(\`He works in \${kitSaid(false)}.\${roads ? \` In his words: “\${roads}”\` : ''}\`, \`Ele trabalha com \${kitSaid(true)}.\${roads ? \` Nas palavras dele: “\${roads}”\` : ''}\`), rows: [RESUME, ...top.slice(0, 3).map((x) => ask(x.t.name, count(x.n, 'case')))] };
       if (top.length) return { say: T(\`The cases name \${and(top.map((x) => x.t.name))}.\${d3 ? \` In his words: “\${d3}”\` : ''}\`, \`Os cases citam \${and(top.map((x) => x.t.name), 'e')}.\${d3 ? \` Nas palavras dele: “\${d3}”\` : ''}\`), rows: top.slice(0, 5).map((x) => ask(x.t.name, count(x.n, 'case'))) };
     }

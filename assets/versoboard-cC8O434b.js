@@ -25,7 +25,14 @@ import { lay, BLOCKS, type Block, type Kit } from './versoblocks';
 import { GLYPH } from './versofont';
 /** The suppression panel's layout, in its millimetres from its corner: its lamps' row, the first lamp and the step to the
  *  next, RESET on that row; ABORT and RELEASE on theirs. The panel's parts (versosolid.ts) and its controls both read it. */
-export const SP = { lamps: 56, lamp0: 14, lampStep: 19, reset: 76, btns: 58, btn0: 128, btnStep: 23 } as const;
+export interface SPanel { lamps: number; lamp0: number; lampStep: number; reset: number; btns: number; btn0: number; btnStep: number; big?: number; plate?: number }
+export const SP: SPanel = { lamps: 56, lamp0: 14, lampStep: 19, reset: 76, btns: 58, btn0: 128, btnStep: 23 };
+/** The same panel as a phone's board carries it (Braz, 2026-11-29: "com o botão de emergência mais proeminente"): a
+ *  plate of 190 × 112 of its own millimetres, each 2.4 of the board's, so it takes the board's whole width; its screen
+ *  across its head, its lamps and RESET under it at the left, ABORT and RELEASE at the right two and a quarter times
+ *  their size (\`big\`): RELEASE's red cover is then a finger wide. \`plate\`: how far its maker's line may run. */
+export const SPM: SPanel = { lamps: 62, lamp0: 16, lampStep: 21, reset: 84, btns: 71, btn0: 114, btnStep: 46, big: 2.25, plate: 62 };
+export const SPM_U = 2.4;
 
 export type R = { x: number; y: number; w: number; h: number };
 export type Pt = { x: number; y: number };
@@ -101,7 +108,7 @@ export type Solid =
   | { k: 'psu'; r: R; id: string; h?: number; u?: number; sockets?: Array<{ c: Pt; w: number; h: number; z: number; label: string; side?: 'l' | 'r' | 't' }>; watts?: number }
   | { k: 'm2'; r: R; id: string; u?: number }
   | { k: 'h2'; r: R; u: number; id: string; valve: Pt; reg: R; agent?: boolean }
-  | { k: 'spanel'; r: R; u: number; id: string; lcd: R; at: typeof SP }
+  | { k: 'spanel'; r: R; u: number; id: string; lcd: R; at: SPanel }
   | { k: 'nozzle'; c: Pt; u: number; id: string; z: number }
   | { k: 'detector'; c: Pt; u: number; id: string; kind: 'heat' | 'smoke' }
   | { k: 'fcell'; r: R; u: number; id: string }
@@ -1971,7 +1978,15 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
   //    fan's lead into its header on the board; the loop's controller on the board's USB. The board's own processor
   //    stays: it conducts
   if (fin) {
-    const wdT = narrow ? 456 : 600, a = (bottom - oy) / u + 34, nT = 4, cellW = (wdT - 64) / nT, brr = 30;
+    // On a phone (Braz, 2026-11-29: "repensar completamente a arquitetura de hardware do maestro para mobile apenas…
+    // os radiadores que caibam na tela") the board is 456 mm wide and this was still laid on a desk's 600: the second
+    // pump, the manifolds' ends, the controller and the way back ran off its edge, and four sockets stood closer than
+    // their own headers. There the loop is a column: the first radiator, under its end the reservoir with the second
+    // pump at its left, the manifold that gives, the four sockets (each one's power from under it, not beside it), the
+    // board that feeds them, the manifold that gathers (its way out between the second and third), the supply and the
+    // controller, the second radiator; and the way back up the right edge, clear of everything, into the first.
+    const wdT = narrow ? 456 : 600, a = (bottom - oy) / u + 34, nT = 4, cellW = narrow ? 104 : (wdT - 64) / nT, brr = 30;
+    const RX = narrow ? 28 : 0, sd = narrow ? -1 : 1;
     say(X(0), Y(a), fitWords(\`COMPUTE · \${nT} × AMD THREADRIPPER PRO 9995WX · \${nT * 96} CORES · CONDUCTED BY U\${100 + n}\`, wdT * u, 'vt'), wdT * u, 'vt');
     const zf = 7 * u + 40 * u + 5.5 * u * 1.6, zm0 = zf - 13 * u, zm = zf, rvh2 = 70, sc = (5 * u) / 3.9, q = 0.62 * brr;
     let glM = 0;
@@ -1994,18 +2009,19 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
       return { in: { x: X(x + 388), y: Y(yy + 72) }, out: { x: X(x + 388), y: Y(yy + 103.2) }, r: rr };
     };
     // the first radiator, the reservoir on its pump, the second pump; each pump's lead into its header
-    const rA = radiator(\`\${id}-radA\`, 0, a + 34, 'RAD 1');
-    const rv2 = { x: X(447), y: rA.out.y };
+    const rA = radiator(\`\${id}-radA\`, RX, a + 34, 'RAD 1');
+    const rv2 = narrow ? { x: rA.out.x - 11 * u, y: Y(a + 266) } : { x: X(447), y: rA.out.y };
     take({ x: rv2.x - 32 * u, y: rv2.y - 32 * u, w: 64 * u, h: 64 * u }, 4);
     SOL({ k: 'res', c: rv2, r: 22 * u, h: rvh2 * u, u, id: \`\${id}-res2\` });
     talls.push([{ x: rv2.x - 32 * u, y: rv2.y - 32 * u, w: 64 * u, h: 64 * u }, rvh2 * u]);
-    say(rv2.x - 32 * u, rv2.y - 49 * u, 'RES 150 · D5 A', 64 * u);
+    if (narrow) say(rv2.x - 100 * u, rv2.y + 52 * u, 'RES 150 · D5 A', 64 * u); else say(rv2.x - 32 * u, rv2.y - 49 * u, 'RES 150 · D5 A', 64 * u);
     {
-      const hd = M(447 - 5.1, (rv2.y + 32 * u - Y(0)) / u + 12, 10.2, 5.1);
-      header(hd, 4, 1, 'PUMP_A', 'right', { latch: { x: 0, y: 1 }, kind: 'kk', p: 2.54 });
+      const hd = M((narrow ? (rv2.x - X(0)) / u : 447) - 5.1, (rv2.y + 32 * u - Y(0)) / u + 12, 10.2, 5.1);
+      header(hd, 4, 1, 'PUMP_A', narrow ? 'left' : 'right', { latch: { x: 0, y: 1 }, kind: 'kk', p: 2.54 });
       lead(\`\${id}-pa\`, { x: rv2.x, y: rv2.y + 32 * u }, { x: 0, y: 1 }, 12 * u, hd, 'D5 A · its lead: pull it out', \`\${id}-res2\`);
     }
-    const PB = { x: X(540), y: rA.out.y - q * u }, pid2 = \`\${id}-pmp\`;
+    const pbX = narrow ? 316 : 540, fromD5 = narrow ? pbX - q : 558.6;
+    const PB = { x: X(pbX), y: (narrow ? rv2.y : rA.out.y) - q * u }, pid2 = \`\${id}-pmp\`;
     {
       const hb = [[-40, -40], [40, -40], [-40, 40], [40, 40]].map(([dx, dy]) => ({ x: PB.x + dx * u, y: PB.y + dy * u }));
       const pk2: R = { x: PB.x - 44 * u, y: PB.y - 44 * u, w: 88 * u, h: 88 * u };
@@ -2016,31 +2032,32 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
       P.faces.push({ id: pid2, ch: id, y: PB.y, kind: 'pump' });
       ctl({ id: pid2, kind: 'screen', r: { x: PB.x - brr * u, y: PB.y - brr * u, w: 2 * brr * u, h: 2 * brr * u }, label: 'D5 B · the second pump, in series · its screen', act: 'screen', z: 47 * u });
       talls.push([{ x: PB.x - brr * u, y: PB.y - brr * u, w: 2 * brr * u, h: 2 * brr * u }, 50 * u]);
-      const hd = M(540 - 5.1, (pk2.y - Y(0)) / u - 14, 10.2, 5.1);
-      header(hd, 4, 1, 'PUMP_B · D5 IN SERIES', 'right', { latch: { x: 0, y: -1 }, kind: 'kk', p: 2.54 });
+      const hd = M(pbX - 5.1, (pk2.y - Y(0)) / u - 14, 10.2, 5.1);
+      header(hd, 4, 1, narrow ? 'PUMP_B' : 'PUMP_B · D5 IN SERIES', 'right', { latch: { x: 0, y: -1 }, kind: 'kk', p: 2.54 });
       lead(\`\${id}-pb\`, { x: PB.x, y: PB.y - brr * u }, { x: 0, y: -1 }, 20 * u, hd, 'D5 B · its lead: pull it out', pid2);
     }
     // the manifold that gives, the four sockets under it, the board that feeds them, the manifold that gathers
-    const yIn = a + 206, yS = yIn + 90, yP = yS + 64, yOut = yS + 108, cxs = Array.from({ length: nT }, (_, i) => 8 + cellW * (i + 0.5));
-    const inX = cxs.map((c) => c - q), outX = cxs.map((c) => c + q), toRad = 388;
-    const mi = take(M(30, yIn, 545, 26), 3), mo = take(M(30, yOut, 545, 26), 3);
+    const yIn = a + (narrow ? 340 : 206), yS = yIn + 90, yP = yS + (narrow ? 100 : 64), yOut = narrow ? yP + 44 : yS + 108, cxs = Array.from({ length: nT }, (_, i) => (narrow ? -2 : 8) + cellW * (i + 0.5));
+    const inX = cxs.map((c) => c - q), outX = cxs.map((c) => c + q), toRad = narrow ? (outX[1] + outX[2]) / 2 : 388;
+    const mi = take(narrow ? M(14, yIn, 422, 26) : M(30, yIn, 545, 26), 3), mo = take(narrow ? M(14, yOut, 422, 26) : M(30, yOut, 545, 26), 3);
+    const tIn = narrow ? 404 : 520, drain = narrow ? 120 : 560;
     P.top.push(box(mi, 'vb-body', 3), box(mo, 'vb-body', 3));
     talls.push([mi, zf], [mo, zf]);
-    SOL({ k: 'mani', r: mi, h: 12 * u, z0: zm0, u, id: \`\${id}-mi\`, ports: [...inX, 558.6].map(X), plugs: [X(520)], tags: [[X(520), 'T IN'], ...inX.map((x, i) => [X(x), \`TO U\${i + 1}\`] as [number, string]), [X(558.6), 'FROM D5']], rows: [] });
-    SOL({ k: 'mani', r: mo, h: 12 * u, z0: zm0, u, id: \`\${id}-mo\`, ports: [...outX, toRad].map(X), plugs: [X(560)], tags: [...outX.map((x, i) => [X(x), \`FROM U\${i + 1}\`] as [number, string]), [X(toRad), 'TO RAD 2'], [X(560), 'DRAIN']], rows: [] });
+    SOL({ k: 'mani', r: mi, h: 12 * u, z0: zm0, u, id: \`\${id}-mi\`, ports: [...inX, fromD5].map(X), plugs: [X(tIn)], tags: [[X(tIn), 'T IN'], ...inX.map((x, i) => [X(x), \`TO U\${i + 1}\`] as [number, string]), [X(fromD5), 'FROM D5']], rows: [] });
+    SOL({ k: 'mani', r: mo, h: 12 * u, z0: zm0, u, id: \`\${id}-mo\`, ports: [...outX, toRad].map(X), plugs: [X(drain)], tags: [...outX.map((x, i) => [X(x), \`FROM U\${i + 1}\`] as [number, string]), [X(toRad), 'TO RAD 2'], [X(drain), 'DRAIN']], rows: [] });
     say(X(0), Y(yIn - 6), 'MANIFOLDS · 4 BRANCHES IN PARALLEL · POM · G1/4', 300 * u);
     // the distribution board: its copper bus along it, its two inputs at its end, an EPS socket under each processor
-    const pdb = take(M(4, yP, 571, 26), 2);
+    const pdb = take(M(4, yP, narrow ? 432 : 571, 26), 2);
     P.top.push(box(pdb, 'vb-body', 2));
     SOL({ k: 'box', r: pdb, h: 1.6 * u, round: 2 });
     SOL({ k: 'engr', r: { x: pdb.x + 90 * u, y: pdb.y + pdb.h - 6 * u, w: 220 * u, h: 4 * u }, z: 1.6 * u + 0.05, rows: ['PDB · 12 V · 2 × 12V-2×6 IN · 4 × EPS 8-PIN OUT · 2 OZ COPPER'] });
     {
       const bus: string[] = [];
-      for (let k = 0; k < 6; k++) { const yy = Y(yP + 4 + k * 1.6); bus.push(\`M\${n1(X(80))} \${n1(yy)}H\${n1(X(cxs[nT - 1] + 40))}\`); }
+      for (let k = 0; k < 6; k++) { const yy = Y(yP + 4 + k * 1.6); bus.push(\`M\${n1(X(narrow ? 60 : 80))} \${n1(yy)}H\${n1(X(cxs[nT - 1] + 40))}\`); }
       P.trace.push(\`<path class="vb-trace" d="\${bus.join('')}"/>\`);
     }
     for (const sx of [pdb.x + 4 * u, pdb.x + pdb.w - 4 * u]) SOL({ k: 'screw', c: { x: sx, y: pdb.y + pdb.h / 2 }, s: 0.3 * u, z: 1.6 * u });
-    const inP = [24, 54].map((x) => M(x, yP + 7, 20.4, 11));
+    const inP = (narrow ? [8, 36] : [24, 54]).map((x) => M(x, yP + 7, 20.4, 11));
     for (const r of inP) SOL({ k: 'box', r, h: 14, round: 1.2, top: 'hole', id: \`\${id}-pdb\` });
     for (let i = 0; i < nT; i++) {
       const cxm = cxs[i], C2 = { x: X(cxm), y: Y(yS) }, tid = \`\${id}-tr\${i}\`;
@@ -2064,8 +2081,9 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
       header(ph, 4, 1, '', 'right', { latch: { x: 0, y: -1 }, kind: 'kk', p: 2.54 });
       lead(\`\${tid}-pl\`, { x: C2.x - brr * u * 0.98, y: Y(yS - 9) }, { x: -1, y: 0 }, 27 * u, ph, \`U\${i + 1} · its pump’s lead: pull it out\`, tid);
       // its power: eight wires from the distribution board up into its EPS header beside it
-      const eh = M(cxm + 47, yS - 9.2, 9.6, 18.4), er = M(cxm + 42.8, yP + 7, 18.4, 9.6);
-      header(eh, 2, 4, \`EPS\${i + 1}\`, 'right', { latch: { x: 1, y: 0 }, p: 4.2 });
+      // (on a phone its header lies under it, over the board's socket: beside it there is the next one's pump's)
+      const eh = narrow ? M(cxm + 28, yS + 56, 18.4, 9.6) : M(cxm + 47, yS - 9.2, 9.6, 18.4), er = M(cxm + (narrow ? 28 : 42.8), yP + 7, 18.4, 9.6);
+      header(eh, narrow ? 4 : 2, narrow ? 2 : 4, \`EPS\${i + 1}\`, 'right', { latch: narrow ? { x: 0, y: -1 } : { x: 1, y: 0 }, p: 4.2 });
       SOL({ k: 'box', r: er, h: 12, round: 1.2, top: 'hole', id: \`\${id}-pdb\` });
       plugAt({ id: \`\${tid}-eps\`, a: { x: er.x + er.w / 2, y: er.y + er.h / 2 }, da: { x: 0, y: -1 }, ea: 'top', za: 12 + 0.8 * u, sa: [er.w, er.h], b: { x: eh.x + eh.w / 2, y: eh.y + eh.h / 2 }, db: { x: 0, y: 1 }, eb: 'top', zb: 8.6 * u, sb: [eh.w, eh.h], kind: 'eps', sc: u, of: [\`\${id}-pdb\`, tid], plug: 'b', feeds: \`eps:\${tid}\`, label: \`U\${i + 1} · EPS · its power: pull it out\` });
       // the link to the next socket: thirty-two lanes in the copper, between the sockets' keep-outs
@@ -2075,7 +2093,7 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
         P.trace.push(\`<path class="vb-trace vb-thinner" d="\${lanes.join('')}"/>\`);
       }
     }
-    say(X(cxs[0] + 46), Y(yS + 42), 'xGMI · 64 GT/S', 46 * u);
+    if (narrow) say(X(cxs[0] - 44), Y(yS + 66), 'xGMI', 50 * u); else say(X(cxs[0] + 46), Y(yS + 42), 'xGMI · 64 GT/S', 46 * u);
     // the supply under the manifold, its two leads up under it into the board's inputs; the loop's controller beside it
     const yQ = yOut + 50, hh = 86 * u, ps = take(M(0, yQ, 150, 140), 6);
     const socks = inP.map((r) => ({ c: { x: r.x + r.w / 2, y: ps.y }, w: 20.4 * u, h: 8.4 * u, z: 20 * u, label: '', side: 't' as const }));
@@ -2083,29 +2101,37 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
     SOL({ k: 'psu', r: ps, id: \`\${id}-psu2\`, h: hh, u, sockets: socks, watts: 2400 });
     talls.push([ps, hh]);
     P.faces.push({ id: \`\${id}-psu2-lcd\`, ch: id, y: ps.y, kind: 'psu' });
-    say(ps.x + ps.w + 8 * u, ps.y + 10 * u, 'PSU · 2400 W · FEEDS THE PDB', 160 * u);
+    if (narrow) say(ps.x, ps.y + ps.h + 14, 'PSU · 2400 W · FEEDS THE PDB', 190 * u); else say(ps.x + ps.w + 8 * u, ps.y + 10 * u, 'PSU · 2400 W · FEEDS THE PDB', 160 * u);
     inP.forEach((r, k) => plugAt({ id: \`\${id}-pdb\${k}\`, a: socks[k].c, da: { x: 0, y: -1 }, ea: 'side', za: 20 * u, sa: [20.4 * u, 8.4 * u], b: { x: r.x + r.w / 2, y: r.y + r.h / 2 }, db: { x: 0, y: 1 }, eb: 'top', zb: 14 + 0.8 * u, sb: [r.w, r.h], kind: 'hpwr', sc: u, of: [\`\${id}-psu2\`, \`\${id}-pdb\`], plug: 'b', feeds: \`pdb:\${id}\`, label: \`PDB · input \${k + 1}: pull it out\` }));
     low(ps, 40);
-    const lc = take(M(420, yQ + 10, 160, 64), 4), lg2: R = { x: lc.x + 3 * u, y: lc.y + 3 * u, w: lc.w - 6 * u, h: lc.h - 6 * u };
+    const lcX = narrow ? 244 : 420, lc = take(M(lcX, yQ + 10, 160, 64), 4), lg2: R = { x: lc.x + 3 * u, y: lc.y + 3 * u, w: lc.w - 6 * u, h: lc.h - 6 * u };
     SOL({ k: 'screen', r: lc, glass: lg2, id: \`\${id}-loop\` });
     P.faces.push({ id: \`\${id}-loop\`, ch: id, y: lc.y, kind: 'loop' });
     say(lc.x, lc.y - 6, 'LOOP CONTROLLER · 2 × T · FLOW', lc.w);
     {
-      const hd = M(495, yQ + 104, 10.2, 5.1);
+      const hd = M(lcX + 75, yQ + 104, 10.2, 5.1);
       header(hd, 4, 1, 'USB_LOOP', 'right', { latch: { x: 0, y: 1 }, kind: 'kk', p: 2.54 });
-      lead(\`\${id}-lcu\`, { x: X(500), y: lc.y + lc.h }, { x: 0, y: 1 }, 6 * u, hd, 'The controller’s USB: pull it out', \`\${id}-loop\`);
+      lead(\`\${id}-lcu\`, { x: X(lcX + 80), y: lc.y + lc.h }, { x: 0, y: 1 }, 6 * u, hd, 'The controller’s USB: pull it out', \`\${id}-loop\`);
     }
     // the second radiator under them
-    const rB = radiator(\`\${id}-radB\`, 0, yQ + 140 + 40, 'RAD 2');
+    const rB = radiator(\`\${id}-radB\`, RX, yQ + 140 + (narrow ? 54 : 40), 'RAD 2');
     // (room under it for its fans' headers and their names, before the patch panel)
     low({ x: rB.r.x, y: rB.r.y + rB.r.h, w: wdT * u, h: 40 * u });
     // the loop, in order: the reservoir's pump into the second, the second down into the manifold; the gathered
     // water into the second radiator, out of it, up the side and over the top into the first, out into the reservoir
-    glass({ x: rv2.x + 11 * u, y: rv2.y }, { x: PB.x - q * u, y: PB.y + q * u }, rvh2 * u, zf);
-    glass({ x: PB.x + q * u, y: PB.y + q * u }, { x: X(558.6), y: Y(yIn + 9) }, zf, zm);
-    glass({ x: X(toRad), y: Y(yOut + 9) }, rB.in, zm, 35 * u);
-    glass(rB.out, rA.in, 35 * u, 35 * u, [{ x: X(594), y: rB.out.y }, { x: X(594), y: Y(a + 16) }, { x: rA.in.x, y: Y(a + 16) }], 60 * u);
-    glass(rA.out, { x: rv2.x - 11 * u, y: rv2.y }, 35 * u, rvh2 * u);
+    glass({ x: rv2.x + sd * 11 * u, y: rv2.y }, { x: PB.x - sd * q * u, y: PB.y + q * u }, rvh2 * u, zf);
+    glass({ x: PB.x + sd * q * u, y: PB.y + q * u }, { x: X(fromD5), y: Y(yIn + 9) }, zf, zm);
+    if (narrow) {
+      // (the gathered water down between the supply and the controller, along over the second radiator's head and
+      //  into its end; out of it, up the board's right edge and into the first)
+      const yT = yQ + 156, xB = 446;
+      glass({ x: X(toRad), y: Y(yOut + 9) }, rB.in, zm, 35 * u, [{ x: X(toRad), y: Y(yT) }, { x: rB.in.x, y: Y(yT) }], 60 * u);
+      glass(rB.out, rA.in, 35 * u, 35 * u, [{ x: X(xB), y: rB.out.y }, { x: X(xB), y: rA.in.y }], 60 * u);
+    } else {
+      glass({ x: X(toRad), y: Y(yOut + 9) }, rB.in, zm, 35 * u);
+      glass(rB.out, rA.in, 35 * u, 35 * u, [{ x: X(594), y: rB.out.y }, { x: X(594), y: Y(a + 16) }, { x: rA.in.x, y: Y(a + 16) }], 60 * u);
+    }
+    glass(rA.out, { x: rv2.x - sd * 11 * u, y: rv2.y }, 35 * u, rvh2 * u);
   }
   if (fin) {
     // the bus comes in: its duct down the board's margin turns under a patch panel, a jack for every board before this
@@ -2160,37 +2186,43 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
     if (!narrow) master(M(410, yA, 190, 104));
     // its control panel: the LCD, its lamps, ABORT and RELEASE under their covers, RESET; its detectors on the board
     const yB = yA + 124, fx1 = 164, wdL = narrow ? 456 : 600;
-    const fc = take(M(0, yB + 8, 170, 92), 6), lcd = M(7, yB + 15, 156, 30);
+    // (on a phone the panel is the board's width, its own millimetre 2.4 of the board's, and what follows it stands
+    //  under it: the detectors beside the coolant's reserve; the converter and the bank at the right over their own loop,
+    //  so the bank's two lines come down out of it as they do on a desk; the sign beside them)
+    const sp = narrow ? SPM : SP, pu = narrow ? SPM_U : 1, bg = sp.big ?? 1;
+    const fc = take(narrow ? M(0, yB + 8, 190 * pu, 112 * pu) : M(0, yB + 8, 170, 92), 6), lcd = narrow ? M(8 * pu, yB + 8 + 8 * pu, 174 * pu, 33.5 * pu) : M(7, yB + 15, 156, 30);
+    const yF = narrow ? yB + 8 + 112 * pu + 30 : yB, fx0 = narrow ? 0 : 190, yR = yF + 140, bx0 = narrow ? 276 : 420;
     P.top.push(box(fc, 'vb-body', 2));
-    SOL({ k: 'spanel', r: fc, u, id: \`\${id}-sp\`, lcd, at: SP });
-    talls.push([fc, 22 * u]);
+    SOL({ k: 'spanel', r: fc, u: u * pu, id: \`\${id}-sp\`, lcd, at: sp });
+    talls.push([fc, 22 * u * pu]);
     P.faces.push({ id: \`\${id}-sp-lcd\`, ch: id, y: fc.y, kind: 'supp' });
-    [['sabort', 'ABORT · hold the release'], ['srelease', 'RELEASE · lift its cover, then press it: the agent goes']].forEach(([act, label], i) => ctl({ id: \`\${id}-sp-b\${i}\`, kind: 'button', r: M(SP.btn0 + i * SP.btnStep - 9, yB + 8 + SP.btns - 9, 18, 18), label, act, z: 24 * u }));
-    ctl({ id: \`\${id}-sp-reset\`, kind: 'button', r: M(SP.reset - 5, yB + 8 + SP.lamps - 5, 10, 10), label: 'RESET · arm it again, the power back', act: 'sreset', z: 16 * u });
+    [['sabort', 'ABORT · hold the release'], ['srelease', 'RELEASE · lift its cover, then press it: the agent goes']].forEach(([act, label], i) => ctl({ id: \`\${id}-sp-b\${i}\`, kind: 'button', r: M((sp.btn0 + i * sp.btnStep - 9 * bg) * pu, yB + 8 + (sp.btns - 9 * bg) * pu, 18 * bg * pu, 18 * bg * pu), label, act, z: (14 + 10 * bg) * pu * u }));
+    ctl({ id: \`\${id}-sp-reset\`, kind: 'button', r: narrow ? M((sp.reset - 9) * pu, yB + 8 + (sp.lamps - 9) * pu, 18 * pu, 18 * pu) : M(SP.reset - 5, yB + 8 + SP.lamps - 5, 10, 10), label: 'RESET · arm it again, the power back', act: 'sreset', z: 16 * u * pu });
     say(fc.x, fc.y + fc.h + 12, 'FS1 · CONTROL · EN 12094-1 · 10 S TO RELEASE', fc.w);
     // the solenoid's lead, a fire circuit's cable (two cores in a red fire-resistant sheath): out of its gland in the
     // solenoid's side, down under the cylinder's end and along, into its gland in the panel's top wall. The panel fires
     // the valve through it
-    reserve(cables[cables.push({ id: \`\${id}-sol\`, a: { x: X(349), y: Y(yA + 62) }, da: { x: 0, y: 1 }, ea: 'gland', za: 38 * u, b: { x: X(150), y: Y(yB + 8) }, db: { x: 0, y: -1 }, eb: 'gland', zb: 7 * u, via: [{ x: X(349), y: Y(yA + 102) }, { x: X(150), y: Y(yA + 102) }], kind: 'fire', sc: u, of: [\`\${id}-h2\`, \`\${id}-sp\`] }) - 1]);
-    for (const [i, kind, xx] of [[0, 'heat', 532], [1, 'smoke', 577]] as Array<[number, 'heat' | 'smoke', number]>) {
-      const c = { x: X(xx), y: Y(yB + 22) };
-      take(M(xx - 15, yB + 7, 30, 38), 2);
+    reserve(cables[cables.push({ id: \`\${id}-sol\`, a: { x: X(349), y: Y(yA + 62) }, da: { x: 0, y: 1 }, ea: 'gland', za: 38 * u, b: { x: X(150), y: Y(yB + 8) }, db: { x: 0, y: -1 }, eb: 'gland', zb: (narrow ? 16 : 7) * u, via: [{ x: X(349), y: Y(yA + 102) }, { x: X(150), y: Y(yA + 102) }], kind: 'fire', sc: u, of: [\`\${id}-h2\`, \`\${id}-sp\`] }) - 1]);
+    const yDt = narrow ? yF + 20 : yB;
+    for (const [i, kind, xx] of [[0, 'heat', narrow ? 320 : 532], [1, 'smoke', narrow ? 400 : 577]] as Array<[number, 'heat' | 'smoke', number]>) {
+      const c = { x: X(xx), y: Y(yDt + 22) };
+      take(M(xx - 15, yDt + 7, 30, 38), 2);
       SOL({ k: 'detector', c, u, id: \`\${id}-det\${i}\`, kind });
-      ctl({ id: \`\${id}-det\${i}\`, kind: 'button', r: M(xx - 13, yB + 9, 26, 26), label: \`The \${kind} detector · press to test it\`, act: 'stest', z: 14 * u });
+      ctl({ id: \`\${id}-det\${i}\`, kind: 'button', r: M(xx - 13, yDt + 9, 26, 26), label: \`The \${kind} detector · press to test it\`, act: 'stest', z: 14 * u });
     }
     // the coolant's reserve, lying on its cradles: the loop is filled from it
-    const tl = narrow ? 244 : 214, fl = { x: X(190 + tl / 2), y: Y(yB + 42) }, flr = 27 * u, fll = tl * u;
+    const tl = narrow ? 244 : 214, fl = { x: X(fx0 + tl / 2), y: Y(yF + 42) }, flr = 27 * u, fll = tl * u;
     take({ x: fl.x - fll / 2 - 2, y: fl.y - flr - 7 * u, w: fll + 4, h: 2 * flr + 14 * u }, 4);
     SOL({ k: 'flask', c: fl, r: flr, h: fll, u, id: \`\${id}-flask\` });
     talls.push([{ x: fl.x - fll / 2, y: fl.y - flr, w: fll, h: 2 * flr }, 58 * u]);
     P.faces.push({ id: \`\${id}-water\`, ch: id, y: fl.y, kind: 'water' });
-    const wl = take(M(214, yB + 88, 150, 22), 4), wg: R = { x: wl.x + 3 * u, y: wl.y + 3 * u, w: wl.w - 6 * u, h: wl.h - 6 * u };
+    const wl = take(M(fx0 + 24, yF + 88, 150, 22), 4), wg: R = { x: wl.x + 3 * u, y: wl.y + 3 * u, w: wl.w - 6 * u, h: wl.h - 6 * u };
     SOL({ k: 'screen', r: wl, glass: wg, id: \`\${id}-h2o\` });
     P.faces.push({ id: \`\${id}-h2o\`, ch: id, y: wl.y, kind: 'h2o' });
     say(wl.x + wl.w + 8, wl.y + wl.h / 2 + 3, 'RESERVE · 250 ML · COOLANT', 160 * u);
     // the bank's loop, under it all: off the bank's cold plate to the radiator, through the glass serpentine, into the
     // reservoir on its pump, and back to the bank; the coolant blue in the glass, its bubbles running with it
-    const yC = yB + 162, nr = narrow ? 1 : 2, rw = nr * 140 + 37;
+    const yC = narrow ? yR + 160 : yB + 162, nr = narrow ? 1 : 2, rw = nr * 140 + 37, yBk = narrow ? yR + 124 : yB + 126;
     const rd = take(M(0, yC, rw, 140), 6);
     P.top.push(box(rd, 'vb-body', 3));
     SOL({ k: 'rad', r: rd, n: nr, id: \`\${id}-rad2\`, tank: 18 * u, ht: 27 * u, u, fit: 'r' });
@@ -2235,7 +2267,7 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
       for (const xx of [lx1 - 50, (lx0 + lx1) / 2 + 20]) clip(xx, ly1, 'x');
       SOL({ k: 'rclip', c: { x: X(sx0 + 34) - 3 * u, y: Y(ly1) }, along: 'x', u, end: true });
     }
-    const yE = yC + 252, dc = take(narrow ? M(0, yE, 85, 46) : M(420, yB + 2, 85, 46), 4), bt = take(narrow ? M(0, yE + 56, 180, 72) : M(420, yB + 54, 180, 72), 6);
+    const yE = yC + 252, dc = take(narrow ? M(bx0, yR, 85, 46) : M(420, yB + 2, 85, 46), 4), bt = take(narrow ? M(bx0, yR + 52, 180, 72) : M(420, yB + 54, 180, 72), 6);
     P.top.push(box(dc, 'vb-body', 1), box(bt, 'vb-body', 3));
     SOL({ k: 'dcdc', r: dc, u, id: \`\${id}-dc\` });
     SOL({ k: 'cells', r: bt, u, id: \`\${id}-bat\` });
@@ -2244,24 +2276,24 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
     const dx = (dc.x - ox) / u, dy = (dc.y - oy) / u;
     say(dc.x, dc.y - 6, 'DC/DC · 48 → 33.6 V', 120 * u);
     say(bt.x, bt.y + bt.h + 12, 'BANK · SOLID-STATE 8S8P · 29.6 V · ON ITS COLD PLATE', 200 * u);
-    const hin = M(dx + 3, dy + 5, 10.3, 6.4), hout = M(dx + 64, dy + 5, 10.3, 6.4), jin = M(380, yB - 8, 10.3, 6.4);
+    const hin = M(dx + 3, dy + 5, 10.3, 6.4), hout = M(dx + 64, dy + 5, 10.3, 6.4), jin = narrow ? M(bx0 - 40, yR - 10, 10.3, 6.4) : M(380, yB - 8, 10.3, 6.4);
     header(hin, 2, 1, '', 'above', { latch: { x: 0, y: 1 }, p: 3.96 });
     header(hout, 2, 1, '', 'above', { latch: { x: 0, y: -1 }, p: 3.96 });
     header(jin, 2, 1, 'J · 48 V BUS', 'left', { latch: { x: 0, y: 1 }, p: 3.96 });
     plugAt({ id: \`\${id}-fcp\`, a: { x: jin.x + jin.w / 2, y: jin.y + jin.h / 2 }, da: { x: 1, y: 0 }, ea: 'top', za: 8.6 * u, sa: [jin.w, jin.h], via: [{ x: X(dx + 8.15), y: jin.y + jin.h / 2 }], b: { x: hin.x + hin.w / 2, y: hin.y + hin.h / 2 }, db: { x: 0, y: -1 }, eb: 'top', zb: 8.6 * u, sb: [hin.w, hin.h], kind: 'pair', sc: u, of: [\`\${id}-dc\`, \`\${id}-dc\`], plug: 'b', feeds: \`fc:\${id}\`, label: 'The 48 V into the converter: pull it out' });
     plugAt({ id: \`\${id}-batp\`, a: { x: hout.x + hout.w / 2, y: bt.y }, da: { x: 0, y: -1 }, ea: 'side', za: 12 * u, sa: [10.3 * u, 6.4 * u], via: undefined, b: { x: hout.x + hout.w / 2, y: hout.y + hout.h / 2 }, db: { x: 0, y: 1 }, eb: 'top', zb: 8.6 * u, sb: [hout.w, hout.h], kind: 'pair', sc: u, of: [\`\${id}-bat\`, \`\${id}-dc\`], plug: 'b', feeds: \`bat:\${id}\`, label: 'The bank’s lead: pull it out' });
     // the loop: off the bank's cold plate down into the radiator, the serpentine into the reservoir, back up to the plate
-    hose({ x: X(440), y: Y(yB + 126) }, { x: X(rw - 9), y: Y(yC + 84) }, 20, 35, 3.2, [{ x: X(440), y: Y(yC - 12) }, { x: X(rw - 9), y: Y(yC - 12) }], [\`\${id}-bat\`, \`\${id}-rad2\`]);
+    hose({ x: X(bx0 + 20), y: Y(yBk) }, { x: X(rw - 9), y: Y(yC + 84) }, 20, 35, 3.2, [{ x: X(bx0 + 20), y: Y(yC - 12) }, { x: X(rw - 9), y: Y(yC - 12) }], [\`\${id}-bat\`, \`\${id}-rad2\`]);
     const serp = cables.push({ id: \`\${id}-serp\`, a: { x: X(rw - 9), y: Y(yC + 120) }, da: { x: 0, y: 0 }, b: { x: X(wdL - 34 - 11), y: Y(yC + 64) }, db: { x: 0, y: 0 }, za: 35 * u, zb: rvh * u, via: [{ x: X(rw + 12), y: Y(yC + 120) }, { x: X(rw + 12), y: Y(yC + 168) }, ...via], of: [\`\${id}-rad2\`, \`\${id}-res\`], kind: 'glass', ea: 'fit', eb: 'fit', sc: (6.2 * u) / 3.9 });
     reserve(cables[serp - 1]);
-    const back = cables.push({ id: \`\${id}-loop\`, a: { x: X(wdL - 34 + 11), y: Y(yC + 64) }, da: { x: 0, y: 0 }, b: { x: X(586), y: Y(yB + 126) }, db: { x: 0, y: 0 }, za: rvh * u, zb: 20 * u, up: 96 * u, via: [{ x: X(wdL - 34 + 11), y: Y(yC + 10) }, { x: X(586), y: Y(yC + 10) }], of: [\`\${id}-res\`, \`\${id}-bat\`], kind: 'glass', ea: 'fit', eb: 'fit', sc: (3.2 * u) / 3.9 });
+    const back = cables.push({ id: \`\${id}-loop\`, a: { x: X(wdL - 34 + 11), y: Y(yC + 64) }, da: { x: 0, y: 0 }, b: { x: X(bx0 + 166), y: Y(yBk) }, db: { x: 0, y: 0 }, za: rvh * u, zb: 20 * u, up: 96 * u, via: [{ x: X(wdL - 34 + 11), y: Y(yC + 10) }, { x: X(bx0 + 166), y: Y(yC + 10) }], of: [\`\${id}-res\`, \`\${id}-bat\`], kind: 'glass', ea: 'fit', eb: 'fit', sc: (3.2 * u) / 3.9 });
     reserve(cables[back - 1]);
     // what it does, in lights
-    const sg = take(narrow ? M(200, yE, 256, 60) : M(0, yE, 600, 56), 6);
+    const sg = take(narrow ? M(0, yR + 30, 256, 60) : M(0, yE, 600, 56), 6);
     P.top.push(box(sg, 'vb-body', 2));
     SOL({ k: 'bar', r: sg, id: \`\${id}-sign\`, n: 0 });
     P.faces.push({ id: \`\${id}-sign\`, ch: id, y: sg.y, kind: 'sign' });
-    const top3 = narrow ? master(M(0, yE + 148, 456, 100)) : sg;
+    const top3 = narrow ? master(M(0, yE + 8, 456, 100)) : sg;
     let last = 0;
     // a screen for every board of the site
     const yD = (top3.y + top3.h - oy) / u + 34, per = narrow ? 3 : 5, sw = (narrow ? 456 : 600) / per;
@@ -2279,12 +2311,12 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
     // the screens' bus along their rows and up to the one over them all
     const wd = narrow ? 456 : 600, tr: Array<{ pts: Pt[]; w: number }> = [], pt = (x: number, yy: number) => ({ x: X(x), y: Y(yy) });
     const bus = (n: number, gap: number, w: number, path: Array<[number, number]>, ax: 'x' | 'y' = 'y') => { for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * gap; tr.push({ pts: path.map(([x, yy]) => pt(x + (ax === 'x' ? o : 0), yy + (ax === 'y' ? o : 0))), w }); } };
-    bus(3, 2.4, 0.5, [[290, yB + 58], [290, yB + 66], [286, yB + 70]], 'x');
+    bus(3, 2.4, 0.5, [[fx0 + 100, yF + 58], [fx0 + 100, yF + 66], [fx0 + 96, yF + 70]], 'x');
     if (!narrow) {
       bus(4, 2.4, 0.5, [[384, yA + 46], [396, yA + 46], [402, yA + 40], [410, yA + 40]]);
       bus(2, 4, 2.2, [[394, yB + 24], [420, yB + 24]]);
       bus(4, 2.4, 0.5, [[594, yB + 6], [594, yA + 104]], 'x');
-    } else bus(2, 4, 2.2, [[386, yB + 52], [386, yC + 20]], 'x');
+    }
     // the screens' bus: along under each row, a drop to every screen, up the edge to the master
     const rowsN = Math.ceil(CHAPTERS.length / per);
     for (let k = 0; k < rowsN; k++) {
