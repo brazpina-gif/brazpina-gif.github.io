@@ -19,6 +19,7 @@ import { GLOSS } from './askself';
 import { bankIntent, bankFollow, bankControl, bankSay, bankAnother, bankRefs, bankFallback, bankCare, BANK_ENGINE, bankGroup } from './askbank';
 import { chat, away, subjectOf, langOf, type Kit, type Lang } from './asktalk';
 import { BOOKS } from './asklines';
+import { introOf, calc, AGENT, SAME, SKY, oneOf, type Who } from './askagent';
 
 export type Persona = 'recruiter' | 'director' | 'visitor';
 /** What a row (or the answer itself) does. */
@@ -41,7 +42,11 @@ export type Act =
 export interface Row { t: string; d?: string; act: Act }
 /** \`joke\`: an aside, off the subject. \`meta\`: said of the answer before it ("say that again", "are you sure?"), which
     stays the answer in hand. */
-export interface Reply { say: string; rows?: Row[]; go?: Act; joke?: boolean; meta?: boolean; persona?: Persona; /** the line's earlier answers are taken away */ clear?: boolean }
+export interface Reply { say: string; rows?: Row[]; go?: Act; joke?: boolean; meta?: boolean; persona?: Persona; /** the line's earlier answers are taken away */ clear?: boolean;
+  /** what it really looked through for this answer, said in one short line (askagent: "how did you find that?") */ trail?: string }
+/** What an answer was found with: the names its question gave (or the conversation lent), where it looked, how many of
+    the site's sentences it weighed, whether the words were its own lines or his, and how long it took. */
+export interface Trail { found: string[]; ctx?: string; looked: string[]; read: number; own?: 'talk' | 'his'; ms: number; worked?: boolean; /** who said they are asking, kept */ noted?: string; /** an aside that quotes him: where the quote stands */ quoted?: string }
 /** What the conversation is about now: the last thing named, so "when?", "who else?" and "open it" land on it. */
 export type Focus =
   | { k: 'case'; id: CaseId }
@@ -65,6 +70,9 @@ export interface AskState {
   /** how long the last answer took to find, in milliseconds */ took?: number;
   pair?: [CaseId, CaseId]; prev?: { q: string; say: string; rows?: Row[]; joke?: boolean }; offer?: string; asked?: string; quiz?: { name: string; fig: string }; enTold?: boolean;
   /** the answer bank's last answer (askbank.ts) and the question it was given on, for its follow-ups */ bank?: { id: string; n: number };
+  /** (askagent.ts) who said they are asking; what the last answer was found with; what it has said (not to say it
+      twice word for word); the language the next answer is asked in; its own lines' last picks */
+  who?: Who; trail?: Trail; said?: string[]; langNext?: Lang; picks?: Record<string, number>;
 }
 
 // ── Words ─────────────────────────────────────────────────────────────────────
@@ -268,10 +276,13 @@ function vocab(x: string): Array<[string, number]> {
   return SVOCAB.filter((v) => near(s, v)).slice(0, 3).map((v): [string, number] => [v, 0.8]);
 }
 /** Sentences for some words, best first (BM25), within what \`only\` keeps. */
+/** What the answer in hand has looked through (askagent.ts): its sentences weighed, counted as they are. */
+const SEEN = { read: 0 };
 function sentences(terms: Array<[string, number]>, only?: (x: Sent) => boolean): Array<[Sent, number]> {
   const out: Array<[Sent, number]> = [];
   for (const x of SENTS) {
     if (only && !only(x)) continue;
+    SEEN.read++;
     let s = 0, hit = 0;
     for (const [t, k] of terms) { const f = x.w.get(t); if (!f) continue; hit++; s += k * sidf(t) * ((f * 2.2) / (f + 1.2 * (0.25 + 0.75 * (x.len / AVG)))); }
     if (s > 0) out.push([x, s * (1 + 0.3 * (hit - 1)) * (x.field === 'credits' ? 0.6 : x.field === 'practice' ? 0.8 : 1)]);
@@ -641,6 +652,151 @@ function quote(q: Q, only?: (x: Sent) => boolean, boost: string[] = []): { say: 
 // ── Answers ───────────────────────────────────────────────────────────────────
 
 /** The answer to one question. */
+// ── The agent around the engine (askagent.ts; Braz, 2026-11-29: "realmente dar a impressão do usuário estar falando
+//    com um agente") ─────────────────────────────────────────────────────────
+// Before the engine: a sum typed as a sum; a visitor introducing themselves (and a question after it); "how did you
+// find that?"; "are you an agent?"; the weather in his city (the clock it can read, the sky it cannot); the last answer
+// again in the other language; "another" after a joke; and the conversation's own subject lent to a question that
+// leaves it out ("how long was he there?", "why did he leave?", "tell me more"), a place's years worked out, and a
+// question that could mean two things asked back. After it: what the answer was found with, in one line (\`trail\`),
+// and an answer already given said again only in short.
+const DE_PT: Record<string, string> = { uber: 'da', microsoft: 'da', now: 'da', nubank: 'do', ebay: 'do', brbauen: 'do', start: 'dos' };
+const dePt = (pl: Place) => \`\${DE_PT[pl.id] ?? 'de'} \${pl.name}\`;
+const NUM_PT = ['nenhum', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze'];
+const countPt = (n: number, one: string, many: string) => \`\${n < NUM_PT.length ? NUM_PT[n] : n} \${n === 1 ? one : many}\`;
+const yearsPt = (pl: Place) => (pl.now ? \`de \${pl.from} até agora\` : \`de \${pl.from} a \${pl.to}\`);
+const andPt = (xs: string[]) => and(xs, 'e');
+const HOW_FOUND = / (how did you (find|know|get|work out) (that|this|it)|where did you (look|find)|what did you (search|look|read|check)|show (me )?your (work|steps|reasoning)|your sources|how did you answer|como (voce|vc) (achou|encontrou|chegou|respondeu)|onde (voce|vc) (procurou|achou|olhou)|o que (voce|vc) (procurou|leu|consultou|pesquisou)|de onde (voce|vc) tirou|mostra (o seu |seu |o )?(caminho|raciocinio)) /;
+const AGENT_Q = /^ (so |then |wait |hey |e |entao )?(are you|r u|you are|youre|is this|voce e|vc e|voce eh|isso e|tu es|e voce) (really |actually |mesmo |de verdade )?(an? |um |uma )?(ai |ia |real |little |small |pequeno )?(agent|agente)( de ia| de verdade)? /;
+const LANG_AGAIN = /^\\s*(?:and |e |agora |now |so |then )?(?:(?:say it|say that|answer|reply|responde|responda|fala|diz|repete)\\s+)?(?:in|em)\\s+(english|ingl[eê]s|portuguese|portugu[eê]s)(?:\\s+(?:please|por favor|pls|pf))?\\s*[?!.]*\\s*$/i;
+const LONG_Q = / (how long|how many years|how much time|for how long|quanto tempo|quantos anos|ha quanto tempo|por quanto tempo) /;
+const THERE = / (there|that job|that company|that place|that role|it|la|ali|nessa empresa|naquela empresa|nesse lugar|nesse emprego|nesse cargo|nela|nele) /;
+const LEAVE = / (why did he (leave|quit|go|stop)|why he (left|quit)|why leave|why would he leave|por que (ele )?(saiu|deixou|largou)|porque (ele )?(saiu|deixou)|pq (ele )?(saiu|deixou)) /;
+const MORE = /^ (tell me more|more|more about (it|this|that|there)|go on|and|e|e ai|e entao|say more|go deeper|elaborate|conta mais|me conta mais|fala mais|mais|me fala mais|e mais|continua) $/;
+const DID_THERE = / (what did he do|what was his (role|job|title)|what did he make|what did he work on|o que ele fez|qual (era )?(o )?cargo|qual era o papel|no que ele trabalhou) /;
+const ONE_MORE = /^(?:outra|outro|another|another one|one more|mais uma|mais um|next|pr[oó]xima|again|de novo|again please)[.!?]*$/i;
+const hhmm = () => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Los_Angeles' }).format(new Date());
+/** A place's years, worked out: how long, from when to when, as what; and, of Microsoft, its AI years after it. */
+function tenure(i: number, lang: Lang): string {
+  const pl = PLACES[i], yNow = new Date().getFullYear(), n = pl.now ? yNow - pl.from : pl.to - pl.from;
+  const one = (x: Place, k: number) => (x.now && k < 1
+    ? (lang === 'pt' ? \`\${x.name}: desde \${x.from}, o primeiro ano dele lá, como \${x.role}. É onde ele está agora.\` : \`\${x.name}: since \${x.from}, his first year there, as \${x.role}. It’s where he is now.\`)
+    : lang === 'pt' ? \`\${x.name}: \${countPt(Math.max(1, k), 'ano', 'anos')}, \${yearsPt(x)}, como \${x.role}.\${x.now ? ' É onde ele está agora.' : ''}\` : \`\${x.name}: \${count(Math.max(1, k), 'year')}, \${yearsAt(x)}, as \${x.role}.\${x.now ? ' It’s where he is now.' : ''}\`);
+  const sib = PLACES.find((x, j) => j !== i && fold(x.name).startsWith(\`\${fold(pl.name)} \`));
+  if (!sib) return one(pl, n);
+  const ks = sib.now ? yNow - sib.from : sib.to - sib.from;
+  const when = (x: Place, pt: boolean) => (x.now ? (pt ? \`desde \${x.from}, onde ele está agora\` : \`from \${x.from}, where he is now\`) : pt ? yearsPt(x) : yearsAt(x));
+  return \`\${one(pl, n)} \${lang === 'pt' ? \`Depois, \${sib.name}, \${when(sib, true)}: mais de \${countPt(n + ks, 'ano', 'anos')} com a \${pl.name}, somando os dois.\` : \`Then \${sib.name}, \${when(sib, false)}: more than \${count(n + ks, 'year')} with \${pl.name}, the two together.\`}\`;
+}
+/** What an answer stands on, by what its rows and its act do: a case, Experience, Work, Articles, a link's site. */
+const srcOf = (a?: Act): string | null => !a ? null : a.k === 'case' ? cases[a.id].name : a.k === 'stop' ? ({ experience: 'Experience', about: 'About', work: 'Work', contact: 'About' } as Record<string, string>)[a.id] ?? null
+  : a.k === 'study' || a.k === 'work' ? 'Work' : a.k === 'articles' || a.k === 'article' ? 'Articles' : a.k === 'contact' ? 'About' : a.k === 'flow' ? APPS[a.g]?.name ?? null
+  : a.k === 'live' ? live.find((x) => x.id === a.id)?.name ?? null : a.k === 'url' ? a.href.replace(/^https?:\\/\\/(www\\.)?/, '').split('/')[0] : null;
+const hitName = (h: Hit): string => h.k === 'case' ? cases[h.v as CaseId].name : h.k === 'place' ? PLACES[h.v as number].name : h.k === 'app' ? APPS[h.v as number].name : h.k === 'tool' ? TOOLS[h.v as number].name
+  : h.k === 'part' ? partOf((h.v as { id: CaseId }).id, (h.v as { sec: string }).sec)?.title ?? '' : h.k === 'study' ? studyOf(h.v as string)?.title ?? '' : h.k === 'live' ? live.find((x) => x.id === h.v)?.name ?? '' : '';
+const msSaid = (ms: number, lang: Lang) => (ms < 0.1 ? (lang === 'pt' ? 'menos de 0,1 ms' : 'under 0.1 ms') : \`\${lang === 'pt' ? String(ms).replace('.', ',') : ms} ms\`);
+/** The trail, in one line: what it found, where the answer stands, how much it read, how long it took. */
+function trailSaid(t: Trail, lang: Lang): string {
+  const pt = lang === 'pt', ms = msSaid(t.ms, lang), bits: string[] = [];
+  if (t.own === 'talk') return pt ? \`Fora do site · falas minhas\${t.quoted ? \` · a frase dele, de \${t.quoted}\` : ''} · \${ms}\` : \`Off the site · my own lines\${t.quoted ? \` · his words, from \${t.quoted}\` : ''} · \${ms}\`;
+  if (t.own === 'his') return pt ? \`Respostas dele, escritas para mim · \${ms}\` : \`His own answers, written for me · \${ms}\`;
+  if (t.worked) return pt ? \`Calculado aqui · sem consulta · \${ms}\` : \`Worked out here · no lookup · \${ms}\`;
+  if (t.noted) bits.push(\`\${pt ? 'Anotei quem pergunta' : 'Noted who’s asking'}: \${t.noted}\`);
+  if (t.found.length) bits.push(\`\${pt ? 'Achei' : 'Found'} \${t.found.join(', ')}\`);
+  if (t.ctx) bits.push(pt ? \`\${t.ctx}, guardado da conversa\` : \`\${t.ctx}, kept from before\`);
+  const from = t.looked.filter((x) => !t.found.includes(x) && x !== t.ctx);
+  if (from.length) bits.push(\`\${pt ? 'em' : 'in'} \${from.join(', ')}\`);
+  if (t.read) bits.push(pt ? \`\${t.read.toLocaleString('pt-BR')} frases pesadas\` : \`\${t.read.toLocaleString('en-US')} sentences weighed\`);
+  if (!bits.length) bits.push(pt ? 'Pelas palavras da pergunta' : 'By the words of the question');
+  // (its own words open with a capital; a name keeps its own: eBay)
+  if (/^(in|em|\\d)/.test(bits[0])) bits[0] = bits[0].charAt(0).toUpperCase() + bits[0].slice(1);
+  return [...bits, ms].join(' · ');
+}
+/** "How did you find that?": the last trail, told in a sentence. */
+function howFound(t: Trail | undefined, q: string, lang: Lang): string {
+  const pt = lang === 'pt';
+  if (!t) return pt ? 'Ainda não procurei nada: me pergunta algo sobre ele, e depois eu conto como achei.' : 'I haven’t looked anything up yet. Ask me something about him, then ask me how I found it.';
+  const tail = pt ? \` Levou \${msSaid(t.ms, lang)}, no seu navegador: sem modelo, sem rede.\` : \` It took \${msSaid(t.ms, lang)}, in your browser: no model, no network.\`;
+  if (t.own === 'talk') return (t.quoted ? (pt ? \`A primeira frase é minha. A citação é dele: procurei nos textos de \${t.quoted} a frase mais perto da sua pergunta.\` : \`The first line is mine. The quote is his: I looked through \${t.quoted} for the sentence closest to your question.\`) : pt ? 'Essa não veio do site: foi uma fala minha, escolhida para eu não repetir a mesma coisa. Não tinha nada dele para procurar.' : 'That one wasn’t from the site: it was one of my own lines, picked so I don’t say the same thing twice. There was nothing of his to look up.') + tail;
+  if (t.own === 'his') return (pt ? 'Essa é dele: uma resposta que ele escreveu para esta linha, guardada com as fontes. Eu só liguei sua pergunta a ela.' : 'That one is his: an answer he wrote for this line himself, kept with its sources. I only matched your question to it.') + tail;
+  if (t.worked) return (pt ? 'Essa eu calculei: nenhuma consulta, só a conta.' : 'I worked that one out: no lookup, just the arithmetic.') + tail;
+  const from = t.looked.filter((x) => !t.found.includes(x));
+  const named = t.found.length ? (pt ? \`Li “\${q}” procurando nomes e achei \${andPt(t.found)}.\` : \`I read “\${q}” for names and found \${and(t.found)}.\`) : t.ctx ? (pt ? \`Você não nomeou nada, então usei \${t.ctx}, de que a gente vinha falando.\` : \`You didn’t name anything, so I kept \${t.ctx}, which we were talking about.\`) : (pt ? 'Sua pergunta não nomeava nada do site, então fui pelas palavras dela.' : 'Your question named nothing on the site, so I went by its words.');
+  const where = from.length ? (pt ? \` A resposta está em \${andPt(from)}.\` : \` The answer stands in \${and(from)}.\`) : '';
+  const read = t.read ? (pt ? \` Pesei \${t.read.toLocaleString('pt-BR')} frases do site e fiquei com a mais próxima.\` : \` I weighed \${t.read.toLocaleString('en-US')} of the site’s sentences and kept the closest.\`) : '';
+  return named + where + read + tail;
+}
+/** What comes before the engine: an answer of its own, or the question put back with what the conversation lends. */
+function agentFirst(raw: string, st: AskState): { r?: Reply; raw?: string; ctx?: string; hi?: string; worked?: boolean; raw2?: boolean } {
+  const q = read(raw), L: Lang = (st.lang = st.langNext ?? langOf(raw, q.ws, st.lang)), T = (en: string, pt: string) => (L === 'pt' ? pt : en);
+  const next = (n = 3) => (L === 'pt' ? SUGGEST_PT : SUGGEST)[st.persona ?? 'none'].slice(0, n).map((x) => ask(x));
+  const mine = (r: Reply) => { st.count = (st.count ?? 0) + 1; st.first ??= raw.trim().slice(0, 80); return r; };
+  // a sum typed as a sum
+  const sum0 = calc(raw), sum = sum0 && L === 'pt' ? sum0.replace(/(\\d)\\.(\\d)/g, '$1,$2').replace('∞? No: dividing by zero is the one sum nobody can do.', '∞? Não: dividir por zero é a única conta que ninguém faz.') : sum0;
+  // (the same sum again: the same result, said as a person would say it twice)
+  if (sum) return { r: mine({ say: st.prev?.say === sum && sum.includes(' = ') ? T(\`Still \${sum.split(' = ')[1]} Same as a moment ago.\`, \`Continua \${sum.split(' = ')[1]} Igual a agora há pouco.\`) : sum, rows: next(), joke: true }), worked: true };
+  // a visitor introducing themselves, and what they asked after it
+  const intro = introOf(raw);
+  if (intro && !CRISIS_RE.test(raw)) {
+    const w = intro.who, iL = langOf(raw, q.ws, st.lang);
+    st.lang = iL; st.who = w; if (w.name) st.name = w.name;
+    if (w.kind !== 'visitor') st.persona = w.kind;
+    const pt = iL === 'pt', hi = \`\${pt ? 'Oi' : 'Hi'}\${w.name ? \`, \${w.name}\` : ''}.\${w.role || w.at ? \` \${[w.role ? w.role.charAt(0).toUpperCase() + w.role.slice(1) : '', w.at ?? ''].filter(Boolean).join(', ')}: \${pt ? 'anotado' : 'noted'}.\` : ''}\`;
+    if (intro.rest) return { raw: intro.rest, hi, raw2: true };
+    // (a visitor who is neither hiring nor directing art: the engine has its own word for a student and the like)
+    if (w.kind === 'visitor' && w.role) return { raw: \`\${pt ? 'eu sou' : 'I’m a'} \${w.role}\`, hi, raw2: true };
+    const body = w.kind !== 'visitor' ? persona(w.kind, st) : { say: pt ? 'Pergunta o que quiser sobre ele e o trabalho, ou deixa eu escolher três cases.' : 'Ask me anything about him and the work, or let me pick three cases.', rows: next() };
+    return { r: mine({ ...body, persona: w.kind !== 'visitor' ? w.kind : undefined }), hi };
+  }
+  // what it keeps of the visitor, said back whole when asked
+  if (st.who && / (what do you know about me|what do you remember about me|who am i|do you remember me|what did i tell you|o que (voce|vc) sabe (sobre|de) mim|quem sou eu|o que (voce|vc) lembra de mim|o que eu te disse|lembra de mim) /.test(q.f)) {
+    const w = st.who, bits = [w.name, w.role, w.at].filter(Boolean).join(', ');
+    return { r: mine({ say: T(\`\${bits}. That’s all I keep, and only while this tab is open: nothing is sent anywhere.\`, \`\${bits}. É tudo o que eu guardo, e só enquanto esta aba está aberta: nada é enviado para lugar nenhum.\`), rows: next(), joke: true }) };
+  }
+  // how the last answer was found
+  if (HOW_FOUND.test(q.f) && !link(q).length) return { r: mine({ say: howFound(st.trail, st.prev?.q ?? '', L), rows: st.prev?.rows?.slice(0, 3), meta: true, joke: true }) };
+  // what it is
+  if (AGENT_Q.test(q.f)) return { r: mine({ say: oneOf(st.picks ??= {}, \`agent.\${L}\`, AGENT[L]), rows: [ask(T('How did you find that?', 'Como você achou isso?')), ...next(2)], joke: true }) };
+  // the weather where he lives: the clock it can read, the sky it cannot
+  if (/ (weather|forecast|raining|rain|sunny|snow|snowing|cold|hot|temperature|tempo|clima|chuva|chovendo|chover|previsao|frio|calor|temperatura) /.test(q.f) && / (seattle|redmond) /.test(q.f) && !/ (he|his|ele|dele) /.test(q.f))
+    return { r: mine({ say: oneOf(st.picks ??= {}, \`sky.\${L}\`, SKY[L]).replace('{time}', hhmm()), rows: [{ t: T('The thermometer, on the back', 'O termômetro, no verso'), act: { k: 'back' } }, ...next(2)], joke: true }) };
+  // "what is design?" asked bare: the line's own view, and his sentence on it (asksubj.ts, designtalk); never when a
+  // part of a case is named so ("what is Design system")
+  if (/^ (so |and |e |entao )?(what is|whats|what s|o que e|oque e|o que eh) design (really |anyway |afinal |mesmo )?$/.test(q.f)) return { raw: T('what is design to you', 'o que é design pra você') };
+  // the last answer, in the other language
+  const again = raw.match(LANG_AGAIN);
+  if (again && st.prev && !st.prev.joke && !(st.bank && st.bank.n === st.count)) {
+    st.langNext = /^ingl|^engl/i.test(again[1]) ? 'en' : 'pt';
+    const was = st.prev.q, inner = agentFirst(was, st), lent = [...new Set(link(read(was)).map(hitName).filter(Boolean))].join(', ') || undefined;
+    return inner.r || inner.raw ? { ...inner, ctx: inner.ctx ?? lent } : { raw: was, ctx: lent };
+  }
+  // "another" after a joke or a riddle
+  if (ONE_MORE.test(raw.trim()) && (st.lastKind === 'joke' || st.lastKind === 'riddle')) return { raw: st.lastKind === 'joke' ? T('tell me another joke', 'conta outra piada') : T('another riddle', 'outra charada') };
+  // the conversation's subject, lent to a question that leaves it out; a place's years; why he left; which of a place's cases
+  const hits = link(q), placeHit = hits.find((h) => h.k === 'place'), others = hits.filter((h) => h.k !== 'place');
+  const held = st.focus?.k === 'place' ? st.focus.i : undefined;
+  const at = placeHit ? (placeHit.v as number) : !hits.length && held !== undefined ? held : undefined;
+  if (at !== undefined && !others.length) {
+    const pl = PLACES[at], lent = placeHit ? undefined : pl.name;
+    const keep = () => { st.focus = { k: 'place', i: at }; };
+    if (LONG_Q.test(q.f) && !/ (experience|experiencia|career|carreira|in total|no total|design|designer) /.test(q.f) && (placeHit || THERE.test(q.f) || q.ws.length <= 6)) { keep(); return { r: mine({ say: tenure(at, L), rows: [placeRow(pl), EXPERIENCE] }), ctx: lent }; }
+    if (LEAVE.test(q.f)) {
+      keep();
+      const nx = PLACES[at + 1];
+      return { r: mine({ say: !nx || pl.now ? T(\`He hasn’t: \${pl.name} is where he is now.\`, \`Ele não saiu: \${pl.name} é onde ele está agora.\`) : T(\`The site doesn’t say why he left \${pl.name}: it gives the moves, not the reasons. What came next: \${nx.name}, from \${nx.from}, as \${nx.role}.\`, \`O site não diz por que ele saiu \${dePt(pl)}: ele mostra as mudanças, não os motivos. O que veio depois: \${nx.name}, a partir de \${nx.from}, como \${nx.role}.\`), rows: [...(nx && !pl.now ? [placeRow(nx)] : []), EXPERIENCE] }), ctx: lent };
+    }
+    if (!placeHit && (MORE.test(q.f) || (DID_THERE.test(q.f) && (THERE.test(q.f) || q.ws.length <= 6)))) return { raw: T(\`What did he do at \${pl.name}?\`, \`O que ele fez na \${pl.name}?\`), ctx: pl.name };
+    // a place of several cases asked to be opened: which one?
+    if (placeHit && pl.cases.length >= 2 && q.ws.some((w) => DO.includes(w)) && !q.ws.some((w) => ['experience', 'experiencia', 'career', 'carreira', 'line', 'linha'].includes(w))) {
+      keep();
+      const names = pl.cases.map((x) => cases[x].name);
+      return { r: mine({ say: T(\`\${pl.name} is \${count(names.length, 'case')} here: \${and(names)}. Which one? Or its line in Experience.\`, \`\${pl.name} tem \${countPt(names.length, 'case', 'cases')} aqui: \${andPt(names)}. Qual deles? Ou a linha dela em Experience.\`), rows: [...pl.cases.map((x) => caseRow(x, st.persona)), EXPERIENCE] }) };
+    }
+  }
+  return {};
+}
+const CRISIS_RE = /\\b(kill myself|suicid|end my life|want to die|hurt myself|self harm|me matar|quero morrer|tirar minha vida|me machucar)\\b/i;
+
 /** Two questions typed as one ("what is DOS? and who made it", "who is he and where does he work"). */
 function two(raw: string): [string, string] | null {
   const s = raw.trim();
@@ -654,11 +810,14 @@ function two(raw: string): [string, string] | null {
 /** "Explain DOS like I'm five", "o que é o KUROKO, de forma simples": what it is, which the site already says plainly. */
 const ELI5 = /^\\s*(?:can you |could you |please |pode |por favor )?(?:explain|describe|explica|explique|descreve|descreva)\\s+(.+?)\\s*,?\\s+(?:to me )?(?:like i(?:['’]?m| am) (?:five|5|a child|a kid|a five year old|your grandma|an? \\w+)|like a five year old|eli5|in simple terms|in plain english|in plain words|in simple words|simply|para leigos?|pra leigos?|como se eu tivesse (?:cinco|5) anos|como se eu fosse (?:uma )?crian[cç]a|de forma simples|em palavras simples|de um jeito simples)\\W*$/i;
 export function reply(raw: string, st: AskState): Reply {
+  const t0 = typeof performance !== 'undefined' ? performance.now() : 0, raw0 = raw.trim();
+  SEEN.read = 0;
+  const ag = agentFirst(raw, st);
+  if (ag.raw) raw = ag.raw;
   const eli = raw.match(ELI5) ?? raw.match(/^\\s*eli5:?\\s+(.+?)\\W*$/i);
   if (eli) raw = /^(it|this|that|isso|isto)$/i.test(eli[1].trim()) ? 'what is it' : \`what is \${eli[1]}\`;
-  let r: Reply | null = null;
-  const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-  const pair = two(raw);
+  let r: Reply | null = ag.r ?? null;
+  const pair = r ? null : two(raw);
   if (pair) {
     // each answered in turn (the second may say "it" of the first); kept only where both are the site's to answer
     const keep = { count: st.count, off: st.off, focus: st.focus, last: st.last, list: st.list, sug: st.sug, first: st.first, offer: st.offer, asked: st.asked };
@@ -689,7 +848,31 @@ export function reply(raw: string, st: AskState): Reply {
   if (r.rows?.length) st.rows = r.rows;
   // a run of questions off the subject ends with one on it; a joke or a riddle is no longer the last thing said
   if (!r.joke) { st.off = 0; st.lastKind = undefined; }
-  return r;
+  return afterAgent(r, raw0, st, ag);
+}
+/** After the engine: the greeting a visitor's introduction asked for, an answer already given said only in short,
+    and the trail of what this answer was found with. */
+function afterAgent(r: Reply, raw0: string, st: AskState, ag: { ctx?: string; hi?: string; worked?: boolean; raw2?: boolean }): Reply {
+  const L: Lang = st.lang ?? 'en';
+  st.langNext = undefined;
+  if (ag.hi) r = { ...r, say: \`\${ag.hi} \${r.say}\` };
+  // (the same question asked again and answered word for word as before: said in short, and said so; another
+  //  question that happens to have the same answer keeps it whole)
+  const said = (st.said ??= []), key = \`\${fold(raw0).replace(/[^a-z0-9]+/g, ' ').trim()}|\${r.say}\`;
+  if (!r.joke && !r.go && !r.meta && !ag.hi && said.includes(key)) {
+    const first = r.say.split(/(?<=[.!?”])\\s+(?=[A-ZÀ-Ý0-9“])/)[0];
+    r = { ...r, say: \`\${oneOf(st.picks ??= {}, \`same.\${L}\`, SAME[L])} \${first}\` };
+  } else if (!r.joke && !r.meta) { said.push(key); if (said.length > 24) said.shift(); }
+  if (r.meta || r.clear) return r;
+  const hits = link(read(raw0)).map(hitName).filter(Boolean), found = [...new Set(hits)].slice(0, 3);
+  const looked = [...new Set([srcOf(r.go), ...(r.rows ?? []).map((x) => srcOf(x.act))].filter((x): x is string => !!x))].slice(0, 3);
+  const own = r.joke && !ag.worked ? (st.bank && st.bank.n === st.count ? 'his' : 'talk') : undefined;
+  const w = ag.hi ? st.who : undefined, noted = w ? [w.name, w.role, w.at].filter(Boolean).join(', ') : undefined;
+  const intro = !!w && !ag.raw2;
+  const quoted = own === 'talk' && /“[^”]{12,}”/.test(r.say) && (r.rows ?? []).some((x) => x.act.k === 'article') ? 'Articles' : undefined;
+  const t: Trail = { found: own || intro ? [] : found, ctx: ag.ctx, looked: own ? [] : looked, read: own ? 0 : SEEN.read, own: intro ? undefined : own, ms: st.took ?? 0, worked: ag.worked, noted, quoted };
+  st.trail = t;
+  return { ...r, trail: trailSaid(t, L) };
 }
 
 function answer(raw: string, st: AskState): Reply {
@@ -701,7 +884,8 @@ function answer(raw: string, st: AskState): Reply {
   st.count = (st.count ?? 0) + 1; st.first ??= raw.trim().slice(0, 80);
   if (/\\bbraz\\b/i.test(raw)) q.alt = [read(raw.replace(/\\bbraz(?: de pina)?['’]s\\b/gi, 'his').replace(/\\bbraz(?: de pina)?\\b/gi, 'he')), read(raw.replace(/\\bd[oe] braz(?: de pina)?\\b/gi, 'dele').replace(/\\b(?:o )?braz(?: de pina)?\\b/gi, 'ele'))];
   const L = link(q);
-  const lang: Lang = (st.lang = langOf(L.length ? '' : raw, q.ws.filter((_, i) => !L.some((h) => i >= h.at && i < h.at + h.span)), st.lang));
+  const lang: Lang = (st.lang = st.langNext ?? langOf(L.length ? '' : raw, q.ws.filter((_, i) => !L.some((h) => i >= h.at && i < h.at + h.span)), st.lang));
+  st.langNext = undefined;
   /** This line's own words, in the language of the question (what the site prints is quoted as it is printed). */
   const T = (en: string, pt: string) => (lang === 'pt' ? pt : en);
   // ── Braz's answer bank (askbank.ts): his text, in the visitor's language, and his way back to a page the site has
@@ -747,6 +931,8 @@ function answer(raw: string, st: AskState): Reply {
   const free = read(q.ws.filter((_, i) => !L.some((h) => i >= h.at && i < h.at + h.span)).join(' '));
   const kindSaid = (list: string[]) => list.some((x) => (x.includes(' ') ? phrase(free, x) : free.ws.some((w) => w === x || (x.length > 3 && stem(w) === stem(x)) || (x.length >= 7 && near(w, x)) || (x.length > 3 && w.length === x.length && w !== x && [...w].sort().join('') === [...x].sort().join('') && dist(w, x, 1) <= 1))));
   let kinds = KINDS.filter((k) => kindSaid(k.ask) && !(k.not ?? []).some((x) => free.f.includes(\` \${x} \`)));
+  // (the line's own favourite, "your favourite film", "qual seu filme favorito": its taste, not a kind of his work)
+  if (/ (your|ur|seu|sua|teu|tua) ([a-z]+ )?(favorite|favourite|fav|favorito|favorita|preferido|preferida) | (favorite|favourite|favorito|favorita|preferido|preferida) (do|de) (voce|vc) /.test(q.f) && !/ (his|he|dele|ele|braz) /.test(q.f)) kinds = [];
 
   // ── The talk around the facts (asktalk.ts): manners, the machine itself, the clock, a sum, a joke
   const named = L.length > 0;
@@ -1080,9 +1266,9 @@ function answer(raw: string, st: AskState): Reply {
   const relAt = placeI0 ?? (rel && !named && !kinds.length && st.focus?.k === 'place' && q.terms.length <= 2 ? st.focus.i : undefined);
   if (rel && relAt !== undefined && !years.length) {
     const at = PLACES[relAt], pl = PLACES[relAt + rel];
-    if (!pl) return { say: rel < 0 ? \`\${at.name} is where it starts.\` : \`\${at.name} is where he is now.\`, rows: [EXPERIENCE] };
+    if (!pl) return { say: rel < 0 ? T(\`\${at.name} is where it starts.\`, \`\${at.name} é onde tudo começa.\`) : T(\`\${at.name} is where he is now.\`, \`\${at.name} é onde ele está agora.\`), rows: [EXPERIENCE] };
     focus({ k: 'place', i: relAt + rel });
-    return { say: \`\${rel < 0 ? 'Before' : 'After'} \${at.name}: \${pl.id === 'start' ? \`\${pl.role}, \${yearsAt(pl)}\` : \`\${pl.name}, \${yearsAt(pl)}, as \${pl.role}\`}. \${told(pl.text)}\`, rows: [placeRow(pl), ...pl.cases.map((x) => caseRow(x, p)), EXPERIENCE] };
+    return { say: T(\`\${rel < 0 ? 'Before' : 'After'} \${at.name}: \${pl.id === 'start' ? \`\${pl.role}, \${yearsAt(pl)}\` : \`\${pl.name}, \${yearsAt(pl)}, as \${pl.role}\`}.\`, \`\${rel < 0 ? 'Antes' : 'Depois'} \${dePt(at)}: \${pl.id === 'start' ? \`\${pl.role}, \${yearsPt(pl)}\` : \`\${pl.name}, \${yearsPt(pl)}, como \${pl.role}\`}.\`) + \` \${told(pl.text)}\`, rows: [placeRow(pl), ...pl.cases.map((x) => caseRow(x, p)), EXPERIENCE] };
   }
 
   // ── Two places, side by side ("uber or microsoft")
@@ -1100,9 +1286,11 @@ function answer(raw: string, st: AskState): Reply {
     st.pair = [pair[0], pair[1]];
     const [a, b] = pair, ka = [...KIND_OF[a]], kb = [...KIND_OF[b]], both = ka.filter((k) => kb.includes(k)).map((k) => low(KINDS.find((x) => x.k === k)!.label));
     const ya = yearOf(a), yb = yearOf(b);
-    const newer = ya && yb && ya !== yb ? \` \${ya > yb ? cases[a].name : cases[b].name} is the newer.\` : '';
+    const newer = ya && yb && ya !== yb ? T(\` \${ya > yb ? cases[a].name : cases[b].name} is the newer.\`, \` \${ya > yb ? cases[a].name : cases[b].name} é o mais novo.\`) : '';
     focus({ k: 'case', id: a });
-    return { say: \`\${head(a)}: \${scopeOf(a) || roleOf(a)}. \${head(b)}: \${scopeOf(b) || roleOf(b)}.\${both.length ? \` Both are \${and(both)}.\` : ''}\${newer}\`, rows: [caseRow(a, p), caseRow(b, p)] };
+    // (and what each is, in the site's one line for it: two names and their labels said nothing of what they do)
+    const what = \`\${cases[a].name}: \${end(cases[a].description)} \${cases[b].name}: \${end(cases[b].description)}\`;
+    return { say: \`\${head(a)}: \${scopeOf(a) || roleOf(a)}. \${head(b)}: \${scopeOf(b) || roleOf(b)}.\${both.length ? T(\` Both are \${and(both)}.\`, \` Os dois: \${and(both)}.\`) : ''}\${newer} \${what}\`, rows: [caseRow(a, p), caseRow(b, p)] };
   }
 
   // ── Something to be done: open, play, show
@@ -1877,10 +2065,11 @@ const sum = (s: string): number | null => {
 /** Who is asking, said: what is offered changes with it. */
 function persona(to: Persona, st: AskState): Reply {
   st.persona = to;
-  const say = to === 'recruiter' ? \`Facts first, then. \${story.role}, in \${story.place}; twenty years of design, from 2005. Ask about roles, companies, scope, or how to reach him.\`
-    : to === 'director' ? 'The work first, then. Identity, type, motion, product, 3D: ask for any of it, or open a case.'
-    : 'Look around. Ask for anything, or let me pick.';
-  return { say, persona: to, rows: SUGGEST[to].map((x) => ask(x)) };
+  const pt = st.lang === 'pt';
+  const say = to === 'recruiter' ? (pt ? \`Então, fatos primeiro. \${story.role}, em \${story.place}; vinte anos de design, desde 2005. Pergunta sobre cargos, empresas, escopo, ou como falar com ele.\` : \`Facts first, then. \${story.role}, in \${story.place}; twenty years of design, from 2005. Ask about roles, companies, scope, or how to reach him.\`)
+    : to === 'director' ? (pt ? 'Então, o trabalho primeiro. Identidade, tipo, motion, produto, 3D: pede qualquer um, ou abre um case.' : 'The work first, then. Identity, type, motion, product, 3D: ask for any of it, or open a case.')
+    : pt ? 'Fica à vontade. Pergunta qualquer coisa, ou deixa eu escolher.' : 'Look around. Ask for anything, or let me pick.';
+  return { say, persona: to, rows: (pt ? SUGGEST_PT : SUGGEST)[to].map((x) => ask(x)) };
 }
 export const pickPersona = persona;
 `;export{e as default};
