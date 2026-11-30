@@ -1639,7 +1639,7 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
   // ── the socket and the processor in it, named after the work
   const C = { x: X(sx), y: Y(z0 + 72) }, pw = ws ? 56 : 37.5, ph = ws ? 72 : 45, pk = M(sx - pw / 2, z0 + 72 - ph / 2, pw, ph), lid: R = { x: pk.x + 3 * u, y: pk.y + 4 * u, w: pk.w - 6 * u, h: pk.h - 8 * u }, ilm = take(M(sx - 32 - (ws ? 8 : 0), z0 + 35 - (ws ? 8 : 0), 64 + (ws ? 16 : 0), 74 + (ws ? 16 : 0)), 2);
   P.top.push(box(ilm, 'vb-keep', 3), \`<g class="vb-part" data-part="\${pid}">\${box(pk, 'vb-body', 2)}\${box(lid, 'vb-die', 4)}</g>\`);
-  part({ id: pid, ref: \`U\${100 + n}\`, name, note: \`\${it.kind.toLowerCase()} · \${it.line} · press to open it\`, r: pk, act: it.act });
+  part({ id: pid, ref: \`U\${100 + n}\`, name, note: \`\${it.kind.toLowerCase()} · \${it.line}\`, r: pk, act: it.act });
   SOL({ k: 'chip', r: pk, h: 1.6 * u, legs: 0, n: 0, marks: [], id: pid });
   SOL({ k: 'ihs', r: lid, z: 1.6 * u, h: 2.6 * u, id: pid, marks: [clipC(name, 12), \`\${it.kind} · \${it.year}\`, \`TIER \${tier} · \${it.parts} PARTS\`] });
   SOL({ k: 'socket', r: pk, lid, id: pid });
@@ -1905,7 +1905,7 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
   }
   if (cards.length) for (let i = 0; i < 16; i++) { const xx = X(sx - 19 + i * 2.3); lanes.push(\`M\${n1(xx)} \${n1(ilm.y + ilm.h)}V\${n1(Y(pcb0 - 3.75))}\`); }
   P.trace.push(\`<path class="vb-trace vb-thinner" d="\${lanes.join('')}"/>\`);
-  // ── the screen that says what runs here, and the key that opens the work
+  // ── the screen that says what runs here, and the key that lights the work where it stands (ID: it once opened it)
   if (wide) {
     // where it would stand, or the nearest place to the right of it (then lower) that no lead crosses and nothing holds
     const sx2 = rad ? rad.x + rad.w + 16 * u : X(qx + 60), sy2 = rad ? Y(0) : Y(z0 + 2), xMax = cx + cw - 12 - 88 * u;
@@ -1921,9 +1921,9 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
     P.faces.push({ id: \`\${id}-oled\`, ch: id, y: d.y, kind: 'rig' });
     const bs = 13 * u, bc = { x: d.x + bs / 2 + 2, y: d.y + d.h + 22 * u };
     take({ x: bc.x - bs, y: bc.y - bs, w: bs * 2 + 70, h: bs * 2 + 20 }, 4);
-    P.top.push(box({ x: bc.x - bs / 2, y: bc.y - bs / 2, w: bs, h: bs }, 'vb-body', 1.5), ring(bc.x, bc.y, bs * 0.3), T(bc.x, bc.y + bs / 2 + 12, 'OPEN', 'vt', 'middle'));
+    P.top.push(box({ x: bc.x - bs / 2, y: bc.y - bs / 2, w: bs, h: bs }, 'vb-body', 1.5), ring(bc.x, bc.y, bs * 0.3), T(bc.x, bc.y + bs / 2 + 12, 'ID', 'vt', 'middle'));
     SOL({ k: 'button', c: bc, s: bs, id: \`\${id}-open\` });
-    ctl({ id: \`\${id}-open\`, kind: 'button', r: { x: bc.x - bs / 2 - 6, y: bc.y - bs / 2 - 6, w: bs + 12, h: bs + 12 }, label: \`Open \${it.name}\`, act: \`go:\${pid}\` });
+    ctl({ id: \`\${id}-open\`, kind: 'button', r: { x: bc.x - bs / 2 - 6, y: bc.y - bs / 2 - 6, w: bs + 12, h: bs + 12 }, label: \`Show \${it.name} on the board\`, act: \`go:\${pid}\` });
     const lid2 = \`\${id}-ready\`;
     P.top.push(box({ x: bc.x + bs + 6, y: bc.y - 2.2, w: 8, h: 4.4 }, 'vb-small', 0.8), T(bc.x + bs + 18, bc.y + 3, 'READY'));
     SOL({ k: 'led', c: { x: bc.x + bs + 10, y: bc.y }, id: lid2 });
@@ -1949,8 +1949,8 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
       take({ x: slot.x - 3.4 * u, y: slot.y, w: slot.w + 6.8 * u, h: body.y + body.h - slot.y }, 4);
       P.top.push(box(body, 'vb-body', 3));
       SOL({ k: 'cart', r: body, slot, id: pid, u, title, n: i, srcs: [st.src, ...st.more] });
-      part({ id: pid, ref: \`C\${i + 1}\`, name: title, note: 'a study, its pictures on its screen · press to open it', r: body, act: { k: 'study', key: \`s/\${st.id}\` } });
-      ctl({ id: \`\${id}-cart\${i}\`, kind: 'row', r: body, label: \`\${st.title} · open it\`, act: \`go:\${pid}\` });
+      part({ id: pid, ref: \`C\${i + 1}\`, name: title, note: 'a study, its pictures on its screen', r: body, act: { k: 'study', key: \`s/\${st.id}\` } });
+      ctl({ id: \`\${id}-cart\${i}\`, kind: 'row', r: body, label: st.title, act: \`go:\${pid}\` });
       say(body.x, body.y + body.h + 12, \`J\${i + 1} · \${title}\`, body.w);
       // its socket's lines up to the row's bus
       bus(4, 2, 0.45, [[cx + bw / 2, cy - 7], [cx + bw / 2, cy - 10]], 'x');
@@ -2487,7 +2487,7 @@ function rig(_F0: { W: number }, n: number, id: string, _ci: number, hw: R, cx: 
     P.top.push(box(d, 'vb-body', 3), box(glass, 'vb-die', 1));
     say(d.x, d.y - 6, \`DS · THE CASE, AS IT READS · \${cols} × \${rows} · MONO\`, d.w);
     SOL({ k: 'screen', r: d, glass, id: \`\${id}-page\`, page: { key: it.key, cols, rows } });
-    part({ id: \`\${pid}-page\`, ref: 'DS', name: \`\${name} · its page\`, note: 'its page, as it scrolls · press to open it', r: glass, act: it.act });
+    part({ id: \`\${pid}-page\`, ref: 'DS', name: \`\${name} · its page\`, note: 'its page, as it scrolls', r: glass, act: it.act });
     const hb = take({ x: d.x + d.w / 2 - 8.5 * u, y: d.y + d.h + 26 * u, w: 17 * u, h: 9 * u }, 2);
     SOL({ k: 'hdr', r: hb, cols: 5, rows: 2, h: 9 * u, p: 2.54 * u, u, kind: 'box', latch: { x: 0, y: 1 } });
     say(hb.x + hb.w + 12 * u, hb.y + hb.h / 2 + 3, 'J · DS', 60);
@@ -2869,12 +2869,12 @@ function workCh(hw: R, sz: R, k: number, wide: boolean, narrow: boolean): number
   const lr = take({ x: hw.x, y: bottom, w: hw.w, h: narrow ? 150 : 176 }, 12);
   P.top.push(listing(lr, 'main.ts', 'function layoutWork'));
   bottom = lr.y + lr.h + 50;
-  const workRows = rows.slice(0, wide ? 14 : 8).map((row, i) => ({ cells: [hex(0x3000 + (i + 1) * 0x40, 4), \`R\${String(i + 1).padStart(2, '0')}\`, row.map(([kk]) => kk.replace(/^[sp]\\//, '')).join(' · ')], work: true }));
+  const workRows = rows.slice(0, wide ? 14 : 8).map((row, i) => ({ cells: [hex(0x3000 + (i + 1) * 0x40, 4), \`R\${String(i + 1).padStart(2, '0')}\`, row.map(([kk]) => kk.replace(/^[sp]\\//, '')).join(' · ')], go: \`w-\${i + 1}\` }));
   const wbits: Array<[string, number]> = [['ROW', 5], ['COLS', 4], ['KIND', 3], ['SET', 4]];
   if (wide) {
     const a: R = { x: sz.x, y: sz.y + 20 * k, w: Math.min(sz.w, 450 * k), h: 470 * k };
     sheet(a, 't', 0.012, { kind: 'map', t: 'Work', jp: '作品', bits: wbits, head: ['Addr', 'Row', 'Holds'], rows: workRows, calls: [['dimm1', 'Modules lying in their sockets'], ['w-1', 'A row, a chip'], ['spd', 'The table of its rows']] });
-    sheet({ x: sz.x + sz.w * 0.38, y: a.y + 470 * k, w: 240 * k, h: 170 }, 'l', -0.025, { kind: 'card', k: 'Rows', n: String(rows.length), unit: 'rows', line: \`\${work.pieces.length} pieces · \${experiments.length} studies. Press a row to open Work.\`, jp: '記憶' });
+    sheet({ x: sz.x + sz.w * 0.38, y: a.y + 470 * k, w: 240 * k, h: 170 }, 'l', -0.025, { kind: 'card', k: 'Rows', n: String(rows.length), unit: 'rows', line: \`\${work.pieces.length} pieces · \${experiments.length} studies.\`, jp: '記憶' });
   } else {
     sheet({ x: sz.x + 6, y: bottom - 40, w: sz.w * 0.92, h: 380 }, 'r', 0.012, { kind: 'map', t: 'Work', jp: '作品', bits: wbits, head: ['Addr', 'Row', 'Holds'], rows: workRows });
   }
@@ -2928,9 +2928,9 @@ function casesCh(A: R, sz: R, k: number, wide: boolean, narrow: boolean, fs: Fac
   bottom = lr.y + lr.h;
   if (wide) {
     const b0: R = { x: A.x + A.w - 500 * k, y: A.y - 70 * k, w: 480 * k, h: 560 * k };
-    sheet(b0, 't', 0.012, { kind: 'bom', t: 'Bill of materials', jp: '部品表', head: ['#', 'Ref', 'Case', 'Parts', 'Year'], rows: fs.map((f, i) => ({ cells: [String(i + 1), f.ref, cases[f.id].name, String(f.pins), f.year], go: f.id, num: [0, 3] })), foot: 'A row opens its case.' });
+    sheet(b0, 't', 0.012, { kind: 'bom', t: 'Bill of materials', jp: '部品表', head: ['#', 'Ref', 'Case', 'Parts', 'Year'], rows: fs.map((f, i) => ({ cells: [String(i + 1), f.ref, cases[f.id].name, String(f.pins), f.year], go: f.id, num: [0, 3] })), foot: 'A row lights its drive.' });
     sheet({ x: b0.x - 130 * k, y: b0.y + 480 * k, w: 210 * k, h: 110 }, 'l', 0.06, { kind: 'tag', code: 'ESD', jp: '静電気注意', line: 'Handle by the edges', back: ['TOUCH THE RAIL FIRST', 'HOLD A DRIVE BY ITS EDGES', 'A CASE OPENS WHEN PRESSED'] });
-    sheet({ x: A.x + A.w * 0.6, y: bottom - 200 * k, w: 380 * k, h: 320 * k }, 'r', -0.02, { kind: 'note', no: 'EN-04', subj: 'Cases', jp: '技術メモ', notes: ['A drive for every case, a partition for every part.', 'The year is when it was made, or LIVE.', 'Press a drive to open its case.'], checks: [['Parts partitioned', true], ['Years read', true]] });
+    sheet({ x: A.x + A.w * 0.6, y: bottom - 200 * k, w: 380 * k, h: 320 * k }, 'r', -0.02, { kind: 'note', no: 'EN-04', subj: 'Cases', jp: '技術メモ', notes: ['A drive for every case, a partition for every part.', 'The year is when it was made, or LIVE.', 'Press a drive to light it.'], checks: [['Parts partitioned', true], ['Years read', true]] });
   } else {
     sheet({ x: A.x + 4, y: bottom - 30, w: A.w * 0.94, h: 440 }, 't', 0.012, { kind: 'bom', t: 'Bill of materials', jp: '部品表', head: ['Ref', 'Case', 'Parts', 'Year'], rows: fs.map((f) => ({ cells: [f.ref, cases[f.id].name, String(f.pins), f.year], go: f.id, num: [2] })) });
   }
@@ -3326,10 +3326,10 @@ function ioCh(hw: R, sz: R, k: number, wide: boolean, narrow: boolean): number {
   bottom = lr.y + lr.h;
   const rows = links.map(([ref, name, act], i) => ({ cells: [ref, name, kinds[i] ?? ''], href: act.k === 'url' ? act.href : undefined }));
   if (wide) {
-    sheet({ x: sz.x, y: sz.y + 10, w: Math.min(sz.w, 420 * k), h: 300 * k }, 'r', 0.012, { kind: 'bom', t: 'Ports', jp: '入出力', head: ['Port', 'Way in', 'Kind'], rows, calls: [['J2', 'LinkedIn'], ['J3', 'Behance'], ['J4', 'Instagram']], foot: 'A row opens it.' });
+    sheet({ x: sz.x, y: sz.y + 10, w: Math.min(sz.w, 420 * k), h: 300 * k }, 'r', 0.012, { kind: 'bom', t: 'Ports', jp: '入出力', head: ['Port', 'Way in', 'Kind'], rows, calls: [['J2', 'LinkedIn'], ['J3', 'Behance'], ['J4', 'Instagram']], foot: 'A row reads it out.' });
     sheet({ x: sz.x + sz.w * 0.45, y: sz.y + 300 * k, w: 200 * k, h: 110 }, 'l', -0.05, { kind: 'tag', code: 'J1–J4', jp: '接続', line: 'The ways in', back: ['J1 · ASK', 'J2 · LINKEDIN', 'J3 · BEHANCE', 'J4 · INSTAGRAM'] });
   } else {
-    sheet({ x: sz.x + 6, y: bottom - 30, w: sz.w * 0.92, h: 280 }, 'r', 0.012, { kind: 'bom', t: 'Ports', jp: '入出力', head: ['Port', 'Way in', 'Kind'], rows, foot: 'A row opens it.' });
+    sheet({ x: sz.x + 6, y: bottom - 30, w: sz.w * 0.92, h: 280 }, 'r', 0.012, { kind: 'bom', t: 'Ports', jp: '入出力', head: ['Port', 'Way in', 'Kind'], rows, foot: 'A row reads it out.' });
   }
   return bottom;
 }

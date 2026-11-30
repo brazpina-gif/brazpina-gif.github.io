@@ -693,8 +693,8 @@ export function openVerso(host: VersoHost): Verso {
     tick('panel drawn');
     // what can be done here, for whoever reads it without the drawing
     srNav.innerHTML = \`<h2>\${B.chapters.length} boards</h2><ul>\${B.chapters.map((c) => \`<li><button type="button" data-go="ch:\${c.id}">\${c.n} \${c.name}</button></li>\`).join('')}</ul>\` +
-      \`<h2>Cases</h2><ul>\${B.parts.filter((p) => p.act?.k === 'case').map((p) => \`<li><button type="button" data-go="go:\${p.id}">\${cases[p.id as keyof typeof cases]?.name ?? p.name}</button></li>\`).join('')}</ul>\` +
-      \`<h2>Elsewhere</h2><ul>\${site.social.map((s) => \`<li><button type="button" data-go="href:\${s.url}">\${s.label}</button></li>\`).join('')}<li><button type="button" data-go="recto">Turn the sheet back</button></li></ul>\`;
+      \`<h2>Cases, on the board</h2><ul>\${B.parts.filter((p) => p.act?.k === 'case').map((p) => \`<li><button type="button" data-go="part:\${p.id}">\${cases[p.id as keyof typeof cases]?.name ?? p.name}</button></li>\`).join('')}</ul>\` +
+      \`<h2>The way back</h2><ul><li><button type="button" data-go="recto">Turn the sheet back</button></li></ul>\`;
     solids?.dispose(); solids = null;
     if (solid) {
       const Bn = B;
@@ -1101,7 +1101,7 @@ export function openVerso(host: VersoHost): Verso {
   const verb = (c: Ctl | null, p: Part | null) => {
     if (c?.kind === 'pencil') return penHeld ? 'PUT DOWN' : 'PICK UP';
     if (c?.kind === 'paper') return penHeld ? 'WRITE' : 'MOVE IT · FOLD OR TEAR A CORNER';
-    if (c) return c.kind === 'screw' ? 'UNSCREW' : c.kind === 'plug' ? 'PULL' : c.kind === 'dimm' || c.kind === 'coin' ? 'TAKE OUT' : c.kind === 'bridge' ? 'LIFT' : c.kind === 'tag' ? 'TURN OVER' : c.kind === 'sticker' ? (c.act === 'take' ? 'PICK UP' : 'PEEL') : c.kind === 'socket' ? 'LIFT' : TURNS.has(c.kind) ? 'TURN' : THROWS.has(c.kind) ? 'THROW' : c.kind === 'row' || c.kind === 'call' ? (c.act.startsWith('part:') ? 'SHOW' : 'OPEN') : 'PRESS';
+    if (c) return c.kind === 'screw' ? 'UNSCREW' : c.kind === 'plug' ? 'PULL' : c.kind === 'dimm' || c.kind === 'coin' ? 'TAKE OUT' : c.kind === 'bridge' ? 'LIFT' : c.kind === 'tag' ? 'TURN OVER' : c.kind === 'sticker' ? (c.act === 'take' ? 'PICK UP' : 'PEEL') : c.kind === 'socket' ? 'LIFT' : TURNS.has(c.kind) ? 'TURN' : THROWS.has(c.kind) ? 'THROW' : c.kind === 'row' || c.kind === 'call' ? (c.act === 'recto' ? 'TURN BACK' : c.act.startsWith('href:') ? 'READ' : 'SHOW') : 'PRESS';
     if (p) return p.act || p.id === 'sw0' || p.id.startsWith('fan') ? 'PRESS' : '';
     return '';
   };
@@ -1111,7 +1111,7 @@ export function openVerso(host: VersoHost): Verso {
     if (c?.kind === 'sticker') return c.act === 'take' ? 'TWO FINGERS TO PICK UP' : 'TWO FINGERS TO PEEL';
     if (c && TURNS.has(c.kind)) return c.act === 'scroll' ? 'HOLD TO TURN' : 'HOLD TO TURN · TAP TO STEP';
     if (c) { if (awayOf(c, null)[0]) return 'TAP TWICE TO GO'; const v = verb(c, null); return v ? \`TAP TO \${v}\` : 'TAP'; }
-    if (p) return p.act || p.id === 'sw0' ? 'TAP TWICE TO OPEN' : p.id.startsWith('fan') ? 'TAP TO PRESS' : '';
+    if (p) return p.id === 'sw0' ? 'TAP TWICE TO OPEN' : p.act || p.id.startsWith('fan') ? 'TAP TO PRESS' : '';
     return '';
   };
   const pose = (): Pose => {
@@ -1146,24 +1146,32 @@ export function openVerso(host: VersoHost): Verso {
   };
   const tell = (s: string) => { if (!s) return; said = s.toUpperCase(); saidAt = performance.now(); read(); };
 
-  /** Where a row, a part or a control sends the reader. */
+  /** Where a row, a part or a control sends the reader: always somewhere on the back. Nothing pressed here takes the
+   *  reader off it (Braz, 2026-11-30: "tem hora que clicar nele leva para o projeto, isso não é para acontecer, o que
+   *  não rola de interação no próprio back end não pode servir para tirar a pessoa dali"); the only ways out are the
+   *  ways back: the carriage on the BACK rail, RECTO and its switch, Esc. A part that stands for a case, a row of an
+   *  index and a key that once opened a work now show it on the board, lit, and say its name. */
+  const partOf = (a: string) => B.parts.find((x) => x.id === a.slice(a.indexOf(':') + 1)) ?? null;
+  /** Whether a part already stands in the window (showing it then moves nothing). */
+  const inView = (p: Part) => p.r.y >= scroller.scrollTop && p.r.y + p.r.h <= scroller.scrollTop + scroller.clientHeight;
+  const show = (p: Part) => { if (!inView(p)) scrollTo(p.r.y + p.r.h / 2 - scroller.clientHeight / 2); flash(p); tell(p.name); };
   const go = (a: string) => {
     if (a === 'recto') { host.back(); return; }
-    if (a.startsWith('go:')) { const p = B.parts.find((x) => x.id === a.slice(3)); if (p) press(p); return; }
+    if (a.startsWith('go:') || a.startsWith('part:')) { const p = partOf(a); if (p?.id === 'sw0') press(p); else if (p) show(p); return; }
     if (a.startsWith('ch:')) { const c = B.chapters.find((x) => x.id === a.slice(3)); if (c) scrollTo(c.y - 12); return; }
-    if (a.startsWith('href:')) { host.act({ k: 'url', href: a.slice(5) }); return; }
-    if (a === 'work') { host.act({ k: 'work' }); return; }
-    if (a.startsWith('part:')) { const p = B.parts.find((x) => x.id === a.slice(5)); if (p) { scrollTo(p.r.y + p.r.h / 2 - scroller.clientHeight / 2); flash(p); } return; }
+    // (an address printed on a connector is read out, never opened)
+    if (a.startsWith('href:')) { tell(a.slice(5).replace(/^https?:\\/\\/(www\\.)?/, '').replace(/\\/$/, '')); return; }
+    // (Work is a board of its own here: its memory)
+    if (a === 'work') { const c = B.chapters.find((x) => x.id === 'work'); if (c) scrollTo(c.y - 12); return; }
     if (a.startsWith('addr:')) { const max = Math.max(1, B.H - scroller.clientHeight), v = Math.round((scroller.scrollTop / max) * 255) & 255, bit = 1 << (7 - +a.slice(5)); scrollTo(((v ^ bit) / 255) * max); }
   };
   const flash = (p: Part) => { litG.insertAdjacentHTML('beforeend', frameOf(p.r)); traces(p.id, 'go'); solids?.light(p.id); setTimeout(() => { if (!overCtl && !overPart) { litG.innerHTML = ''; solids?.light(null); } }, 1400); };
   const press = (p: Part) => {
     if (p.id === 'sw0') { host.back(); return; }
     if (p.id.startsWith('fan')) { tell(machine.work({ id: p.id, kind: 'fan', r: p.r, ch: p.ch, label: p.name, act: 'fan' })); return; }
-    if (!p.act) { message = columns(\`  \${p.ref} \${p.name}  \${p.note}  \`); msgAt = 0; return; }
-    traces(p.id, 'go');
-    message = columns(\`  OPENING \${p.name}  \`); msgAt = 0;
-    setTimeout(() => host.act(p.act!), reduced ? 0 : 650);
+    message = columns(\`  \${p.ref} \${p.name}  \${p.note}  \`); msgAt = 0;
+    // (a part that stands for a work lights where it is and says its name: it no longer opens it)
+    if (p.act) { flash(p); tell(p.name); }
   };
 
   const onMove = (e: PointerEvent) => {
@@ -1292,13 +1300,13 @@ export function openVerso(host: VersoHost): Verso {
     if (c) {
       const a = c.act ?? '';
       if (a === 'recto') return [\`c:\${c.id}\`, 'Tap again to go back to the site'];
-      if (a === 'work' || a.startsWith('href:')) return [\`c:\${c.id}\`, 'Tap again to open'];
-      if (a.startsWith('go:')) { const q = B.parts.find((x) => x.id === a.slice(3)); return q && (q.id === 'sw0' || q.act) ? [\`c:\${c.id}\`, 'Tap again to open'] : ['', '']; }
-      if (a === 'top' || a.startsWith('ch:') || a.startsWith('part:') || a === 'addr') return [\`c:\${c.id}\`, 'Tap again to go there'];
+      // (nothing else leaves the back: a part shown where it already stands moves nothing, so it is done at once)
+      if (a.startsWith('go:') || a.startsWith('part:')) { const q = partOf(a); return q?.id === 'sw0' ? [\`c:\${c.id}\`, 'Tap again to go back to the site'] : q && !inView(q) ? [\`c:\${c.id}\`, 'Tap again to go there'] : ['', '']; }
+      if (a === 'top' || a.startsWith('ch:') || a === 'work' || a === 'addr') return [\`c:\${c.id}\`, 'Tap again to go there'];
       return ['', ''];
     }
     if (p?.id === 'sw0') return [\`p:\${p.id}\`, 'Tap again to go back to the site'];
-    return p?.act ? [\`p:\${p.id}\`, 'Tap again to open'] : ['', ''];
+    return ['', ''];
   };
   type Mode = 'wait' | 'scroll' | 'turn' | 'write' | 'peel' | 'take';
   let finger: { id: number; x0: number; y0: number; x: number; y: number; t0: number; mode: Mode; timer: number; arm: number; on: { id: string; sheet: boolean } | null } | null = null;
