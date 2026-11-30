@@ -3916,6 +3916,24 @@ function syncURL(): void {
   for (const k of ['nomotion', 'debug']) if (params.has(k)) q.set(k, params.get(k) || '1');
   const s = q.toString().replace(/%2F/gi, '/'); // ?s=articles/copilot-dock, as it is written
   history.replaceState(null, '', s ? \`?\${s}\` : location.pathname);
+  nameSheet();
+}
+// Each sheet under its own name for whoever keeps its address: a tab, a bookmark, and Google, which reads a page as it
+// is drawn (Braz, 2026-11-29: "sobre o google sim, prepare"). Its title, what it is in a sentence from the site's own
+// words, and the address that is its own (never a part's, never a probe's). The page as it is fetched carries the
+// home's, which is what a link shared in a message shows; it names no canonical address itself, so the one written
+// here is the only one. The addresses are listed for a crawler in public/sitemap.xml (scripts/resume.mjs).
+const HOME_SAYS = document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content ?? '';
+function nameSheet(): void {
+  const c = isCase(view) ? cases[view] : undefined, a = view === 'article' ? articles.list.find((x) => x.id === articleId) : undefined;
+  const name = c ? c.name : a ? a.title : view === 'work' ? 'Work' : view === 'articles' ? articles.title : view === 'contact' ? contact.title : '';
+  const says = c ? c.description : a ? a.line ?? articles.intro : view === 'articles' ? articles.intro : view === 'contact' ? contact.say : view === 'work' ? work.line ?? HOME_SAYS : HOME_SAYS;
+  const at = view === 'home' ? '' : \`?s=\${view === 'article' ? \`articles/\${articleId}\` : view === 'contact' ? 'about' : view}\`;
+  document.title = name ? \`\${name} · \${site.name}\` : site.name;
+  document.querySelector<HTMLMetaElement>('meta[name="description"]')?.setAttribute('content', says);
+  let link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (!link) { link = document.createElement('link'); link.rel = 'canonical'; document.head.appendChild(link); }
+  link.href = \`https://brazdepina.com/\${at}\`;
 }
 
 // ── The marks ─────────────────────────────────────────────────────────────────
@@ -5118,6 +5136,7 @@ syncDrift();
 reducedMQ.addEventListener('change', syncDrift);
 
 body.dataset.view = 'home';
+nameSheet();
 track();
 setNavHeight();
 relayout();
