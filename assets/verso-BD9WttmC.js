@@ -92,7 +92,7 @@ interface Aside { W: number; solid: boolean; key: number; B: Board | null; ex: M
 let aside: Aside | null = null, asideKey = 1e6;
 // A phone whose browser killed the page while the back stood open and in sight (the page then loads again from its
 // first screen: Braz, 2026-11-29, "do nada volta pra tela") opens the back as its drawing alone from then on, for a
-// week: no scene, nothing heavy to hold. The tab remembers that the back is open (sessionStorage, which a tab keeps
+// day: no scene, nothing heavy to hold. The tab remembers that the back is open (sessionStorage, which a tab keeps
 // when its page is loaded again); a page that loads and finds that note was killed there. Never on a desk. \`?verso=3d\`
 // forgets it.
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -103,7 +103,7 @@ const flatHere = (): boolean => {
   try {
     if (new URLSearchParams(location.search).get('verso') === '3d') { kept('local')?.removeItem('vs.flat'); return false; }
     const t = Number(kept('local')?.getItem('vs.flat') ?? 0);
-    return t > 0 && Date.now() - t < 7 * 864e5;
+    return t > 0 && Date.now() - t < 864e5;
   } catch { return false; }
 };
 const noteOpen = (on: boolean): void => { if (!TOUCH) return; try { if (on) kept('session')?.setItem('vs.open', '1'); else kept('session')?.removeItem('vs.open'); } catch { /* nothing kept */ } };

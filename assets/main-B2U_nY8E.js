@@ -261,7 +261,9 @@ const credited = (t: string) => Object.entries(people).reduce((h, [name, url]) =
 /** A name with a site of its own (content.ts, places) opens it wherever it is printed in words that are not already
     a way somewhere: an escaped string in, its names as links out. */
 const placed = (html: string) => Object.entries(places).reduce((h, [name, url]) => h.split(esc(name)).join(\`<a href="\${esc(url)}" target="_blank" rel="noopener">\${esc(name)}</a>\`), html);
-const richText = (t: string) => placed(esc(t)).replace(/\\{\\{([\\w/]+)\\|([^}]+)\\}\\}/g, (_m, id: string, label: string) => \`<button class="trigger" type="button" data-trigger="\${id}">\${label}</button>\`);
+// (a word that opens a thing is a button, and a line may break after a button: the mark that follows it, a comma, a
+// full stop, is held to it, or it starts the next line by itself. Found on a phone's lead, 2026-11-29.)
+const richText = (t: string) => placed(esc(t)).replace(/\\{\\{([\\w/]+)\\|([^}]+)\\}\\}/g, (_m, id: string, label: string) => \`<button class="trigger" type="button" data-trigger="\${id}">\${label}</button>\`).replace(/(<button class="trigger"[^>]*>[^<]*<\\/button>)([,.;:!?)’”]+)/g, '<span class="nb">$1$2</span>');
 
 const shortName = (f: string) => {
   const dot = f.lastIndexOf('.');
@@ -620,18 +622,17 @@ const HOME_20 = 'M9 2.39a1.5 1.5 0 0 1 2 0l5.5 4.94c.32.28.5.69.5 1.12v7.05c0 .8
 const BOARD_20 = 'M10 7C8.34315 7 7 8.34315 7 10C7 11.6569 8.34315 13 10 13C11.6569 13 13 11.6569 13 10C13 8.34315 11.6569 7 10 7ZM8 10C8 8.89543 8.89543 8 10 8C11.1046 8 12 8.89543 12 10C12 11.1046 11.1046 12 10 12C8.89543 12 8 11.1046 8 10ZM7.5 2C7.77614 2 8 2.22386 8 2.5V4H9.5V2.5C9.5 2.22386 9.72386 2 10 2C10.2761 2 10.5 2.22386 10.5 2.5V4H12V2.5C12 2.22386 12.2239 2 12.5 2C12.7761 2 13 2.22386 13 2.5V4H13.5C14.8807 4 16 5.11929 16 6.5V7H17.5C17.7761 7 18 7.22386 18 7.5C18 7.77614 17.7761 8 17.5 8H16V9.5H17.5C17.7761 9.5 18 9.72386 18 10C18 10.2761 17.7761 10.5 17.5 10.5H16V12H17.5C17.7761 12 18 12.2239 18 12.5C18 12.7761 17.7761 13 17.5 13H16V13.5C16 14.8807 14.8807 16 13.5 16H13V17.5C13 17.7761 12.7761 18 12.5 18C12.2239 18 12 17.7761 12 17.5V16H10.5V17.5C10.5 17.7761 10.2761 18 10 18C9.72386 18 9.5 17.7761 9.5 17.5V16H8V17.5C8 17.7761 7.77614 18 7.5 18C7.22386 18 7 17.7761 7 17.5V16H6.5C5.11929 16 4 14.8807 4 13.5V13H2.5C2.22386 13 2 12.7761 2 12.5C2 12.2239 2.22386 12 2.5 12H4V10.5H2.5C2.22386 10.5 2 10.2761 2 10C2 9.72386 2.22386 9.5 2.5 9.5H4V8H2.5C2.22386 8 2 7.77614 2 7.5C2 7.22386 2.22386 7 2.5 7H4V6.5C4 5.11929 5.11929 4 6.5 4H7V2.5C7 2.22386 7.22386 2 7.5 2ZM15 6.5C15 5.67157 14.3284 5 13.5 5H6.5C5.67157 5 5 5.67157 5 6.5V13.5C5 14.3284 5.67157 15 6.5 15H13.5C14.3284 15 15 14.3284 15 13.5V6.5Z';
 const SEARCH_20 = 'M13.73 14.44a6.5 6.5 0 1 1 .7-.7l3.42 3.4a.5.5 0 0 1-.63.77l-.07-.06-3.42-3.41Zm-.71-.71A5.54 5.54 0 0 0 15 9.5a5.5 5.5 0 1 0-1.98 4.23Z';
 const DISMISS_20 = 'm4.09 4.22.06-.07a.5.5 0 0 1 .63-.06l.07.06L10 9.29l5.15-5.14a.5.5 0 0 1 .63-.06l.07.06c.18.17.2.44.06.63l-.06.07L10.71 10l5.14 5.15c.18.17.2.44.06.63l-.06.07a.5.5 0 0 1-.63.06l-.07-.06L10 10.71l-5.15 5.14a.5.5 0 0 1-.63.06l-.07-.06a.5.5 0 0 1-.06-.63l.06-.07L9.29 10 4.15 4.85a.5.5 0 0 1-.06-.63l.06-.07-.06.07Z';
-/** Fluent UI System Icons, 20 regular (MIT), the dock's signs for its words when it folds (Braz, 2026-11-29): Grid for
-    Work, Document Text for Articles, Person for About. */
-const GRID_20 = 'M7.5 11C8.32843 11 9 11.6716 9 12.5V16.5C9 17.3284 8.32843 18 7.5 18H3.5C2.67157 18 2 17.3284 2 16.5V12.5C2 11.6716 2.67157 11 3.5 11H7.5ZM16.5 11C17.3284 11 18 11.6716 18 12.5V16.5C18 17.3284 17.3284 18 16.5 18H12.5C11.6716 18 11 17.3284 11 16.5V12.5C11 11.6716 11.6716 11 12.5 11H16.5ZM7.5 12H3.5C3.22386 12 3 12.2239 3 12.5V16.5C3 16.7761 3.22386 17 3.5 17H7.5C7.77614 17 8 16.7761 8 16.5V12.5C8 12.2239 7.77614 12 7.5 12ZM16.5 12H12.5C12.2239 12 12 12.2239 12 12.5V16.5C12 16.7761 12.2239 17 12.5 17H16.5C16.7761 17 17 16.7761 17 16.5V12.5C17 12.2239 16.7761 12 16.5 12ZM7.5 2C8.32843 2 9 2.67157 9 3.5V7.5C9 8.32843 8.32843 9 7.5 9H3.5C2.67157 9 2 8.32843 2 7.5V3.5C2 2.67157 2.67157 2 3.5 2H7.5ZM16.5 2C17.3284 2 18 2.67157 18 3.5V7.5C18 8.32843 17.3284 9 16.5 9H12.5C11.6716 9 11 8.32843 11 7.5V3.5C11 2.67157 11.6716 2 12.5 2H16.5ZM7.5 3H3.5C3.22386 3 3 3.22386 3 3.5V7.5C3 7.77614 3.22386 8 3.5 8H7.5C7.77614 8 8 7.77614 8 7.5V3.5C8 3.22386 7.77614 3 7.5 3ZM16.5 3H12.5C12.2239 3 12 3.22386 12 3.5V7.5C12 7.77614 12.2239 8 12.5 8H16.5C16.7761 8 17 7.77614 17 7.5V3.5C17 3.22386 16.7761 3 16.5 3Z';
-const DOCTEXT_20 = 'M6.5 10C6.22386 10 6 10.2239 6 10.5C6 10.7761 6.22386 11 6.5 11H13.5C13.7761 11 14 10.7761 14 10.5C14 10.2239 13.7761 10 13.5 10H6.5ZM6.5 12C6.22386 12 6 12.2239 6 12.5C6 12.7761 6.22386 13 6.5 13H13.5C13.7761 13 14 12.7761 14 12.5C14 12.2239 13.7761 12 13.5 12H6.5ZM6.5 14C6.22386 14 6 14.2239 6 14.5C6 14.7761 6.22386 15 6.5 15H13.5C13.7761 15 14 14.7761 14 14.5C14 14.2239 13.7761 14 13.5 14H6.5ZM4 4C4 2.89543 4.89543 2 6 2H10.5858C10.9836 2 11.3651 2.15804 11.6464 2.43934L15.5607 6.35355C15.842 6.63486 16 7.01639 16 7.41421V16C16 17.1046 15.1046 18 14 18H6C4.89543 18 4 17.1046 4 16V4ZM6 3C5.44772 3 5 3.44772 5 4V16C5 16.5523 5.44772 17 6 17H14C14.5523 17 15 16.5523 15 16V8H11.5C10.6716 8 10 7.32843 10 6.5V3H6ZM11.5 7H14.7929L11 3.20711V6.5C11 6.77614 11.2239 7 11.5 7Z';
-const PERSON_20 = 'M10 2C7.79086 2 6 3.79086 6 6C6 8.20914 7.79086 10 10 10C12.2091 10 14 8.20914 14 6C14 3.79086 12.2091 2 10 2ZM7 6C7 4.34315 8.34315 3 10 3C11.6569 3 13 4.34315 13 6C13 7.65685 11.6569 9 10 9C8.34315 9 7 7.65685 7 6ZM5.00873 11C3.90315 11 3 11.8869 3 13C3 14.6912 3.83281 15.9663 5.13499 16.7966C6.41697 17.614 8.14526 18 10 18C11.8547 18 13.583 17.614 14.865 16.7966C16.1672 15.9663 17 14.6912 17 13C17 11.8956 16.1045 11 15 11L5.00873 11ZM4 13C4 12.4467 4.44786 12 5.00873 12L15 12C15.5522 12 16 12.4478 16 13C16 14.3088 15.3777 15.2837 14.3274 15.9534C13.2568 16.636 11.7351 17 10 17C8.26489 17 6.74318 16.636 5.67262 15.9534C4.62226 15.2837 4 14.3088 4 13Z';
+/** Fluent UI System Icons, Navigation 20 regular (MIT): a phone's menu sign. Its three bars as the file has them, each
+    its own path here (the three subpaths of the one published path, each from its own start), so that the two outer
+    ones can cross as a close while the middle one draws in (styles.css, .isle-m). */
+const NAV_BARS = ['M2 4.5c0-.28.22-.5.5-.5h15a.5.5 0 0 1 0 1h-15a.5.5 0 0 1-.5-.5Z', 'M2 9.5c0-.28.22-.5.5-.5h15a.5.5 0 0 1 0 1h-15a.5.5 0 0 1-.5-.5Z', 'M2.5 14a.5.5 0 0 0 0 1h15a.5.5 0 0 0 0-1h-15Z'];
 const icon = (d: string) => \`<svg class="ic" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="\${d}" fill="currentColor"/></svg>\`;
 /** The index of the island: the way home, Work, Articles, Contact. Drawn twice, the second time in ink on a paper ground that
     is cut to the one current (styles.css, the island): as the cut slides, each letter changes colour where it passes. */
-const INDEX: Array<{ go: View; label?: string; d?: string; sign?: string }> = [{ go: 'home', d: HOME_20 }, { go: 'work', label: work.title, sign: GRID_20 }, { go: 'articles', label: articles.title, sign: DOCTEXT_20 }, { go: 'contact', label: contact.title, sign: PERSON_20 }];
+const INDEX: Array<{ go: View; label?: string; d?: string }> = [{ go: 'home', d: HOME_20 }, { go: 'work', label: work.title }, { go: 'articles', label: articles.title }, { go: 'contact', label: contact.title }];
 const indexItem = (x: (typeof INDEX)[number], live: boolean) => {
-  // a word, and its sign under it for the folded dock (styles.css, data-mini)
-  const inner = x.d ? icon(x.d) : \`<span class="l">\${esc(x.label!)}</span>\${x.sign ? icon(x.sign).replace('class="ic"', 'class="ic ix-ic"') : ''}\`, i = x.d ? ' i' : '';
+  // a word; the way home a sign, with its word beside it for a phone's menu, where every page is a row (styles.css, .hl)
+  const inner = x.d ? \`\${icon(x.d)}<span class="hl">Home</span>\` : \`<span class="l">\${esc(x.label!)}</span>\`, i = x.d ? ' i' : '';
   return live ? \`<button class="isle-it\${i} \${x.d ? 'go-home' : 'idx'}" type="button" data-go="\${x.go}" aria-current="false"\${x.d ? ' aria-label="Home"' : ''}>\${inner}</button>\` : \`<span class="isle-it\${i}">\${inner}</span>\`;
 };
 const app = document.getElementById('app')!;
@@ -643,7 +644,8 @@ app.innerHTML = \`
   <div class="isle">
     <i class="isle-g" aria-hidden="true"></i>
     <div class="isle-top">
-      <div class="isle-ix">
+      <button class="isle-it i isle-m" type="button" aria-label="Menu" aria-expanded="false" aria-controls="isle-ix"><svg class="ic" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">\${NAV_BARS.map((d, k) => \`<path class="b\${k + 1}" d="\${d}" fill="currentColor"/>\`).join('')}</svg></button>
+      <div class="isle-ix" id="isle-ix">
         <nav class="isle-go" aria-label="Index">\${INDEX.map((x) => indexItem(x, true)).join('')}</nav>
         <span class="isle-on" aria-hidden="true">\${INDEX.map((x) => indexItem(x, false)).join('')}</span>
       </div>
@@ -685,7 +687,7 @@ const beSw = $<HTMLButtonElement>('.be', nav);
 /** The bar with the scroll (styles.css, data-big): a step larger at the top and whenever the page comes back up, the
  *  small size going down, the address and Backend only at rest or coming back up (Braz, 2026-11-28). Each sheet opens
  *  at rest. */
-let barY = 0;
+let barY = 0, menuChose = 0;
 const barRest = (on: boolean) => nav.toggleAttribute('data-big', on);
 document.addEventListener('scroll', (e) => {
   const t = e.target;
@@ -693,7 +695,9 @@ document.addEventListener('scroll', (e) => {
   const y = t.scrollTop, dy = y - barY;
   if (nav.hasAttribute('data-find')) { barY = y; return; } // searching, the bar keeps the size it has
   barY = y;
+  if (Math.abs(dy) > 3 && performance.now() - menuChose > 600) setMenu(false); // a page that moves lets a phone's menu go (not the page just chosen in it, set at its top: the cut lands first)
   if (y <= 8) barRest(true);
+  else if (nav.hasAttribute('data-top') && t.scrollHeight - t.clientHeight - y < 24) barRest(true); // (a phone's head back at a page's end, where the next way is chosen)
   else if (dy > 3 && y > 56) barRest(false);
   else if (dy < -5) barRest(true);
 }, { capture: true, passive: true });
@@ -752,7 +756,7 @@ let onL: number | null = null; // where the paper cut stands now, its left in th
 /** The spring the cut slides on (styles.css --spring), as its points: the island's rubber keeps its beat. */
 const SPRING = (getComputedStyle(document.documentElement).getPropertyValue('--spring').match(/-?\\d*\\.?\\d+/g) ?? ['0', '1']).map(Number);
 const ON_ROOM = 16; // the paper's room past the index on each side (styles.css .isle-on), so a bounce past an end keeps its corners
-const isleQ = $<HTMLButtonElement>('.isle-q', isle);
+const isleQ = $<HTMLButtonElement>('.isle-q', isle), isleM = $<HTMLButtonElement>('.isle-m', isle);
 const idxEls = $$<HTMLButtonElement>('.idx', isleGo), navHome = $<HTMLButtonElement>('.go-home', isleGo);
 const specEl = $('.spec');
 const leader = document.querySelector<SVGSVGElement>('.leader')!;
@@ -802,14 +806,17 @@ const letter = () => (parseFloat(rootStyle.getPropertyValue('--ps-fs')) || G.siz
 const riseOf = (size: number, lh: number) => (lh - (FM.asc + FM.desc) * size) / 2 + (FM.asc - FM.cap) * size;
 
 function setNavHeight(): void {
-  // On a phone the bar is a dock at the foot of the window, as an app's (Braz, 2026-11-28: "no mobile tem que ser quase
-  // um app, a barra de controle vem para a base tipo um app mesmo"): the sheets end over it (styles.css, data-dock),
-  // and --navh is then the room it takes at the foot.
-  const dock = isCompact();
-  body.toggleAttribute('data-dock', dock);
-  nav.toggleAttribute('data-dock', dock);
-  rootStyle.setProperty('--navh', \`\${dock ? nav.offsetHeight : Math.max(nav.offsetHeight, navClear)}px\`);
-  rootStyle.setProperty('--navh-x', \`\${dock ? 0 : Math.max(0, navClear - nav.offsetHeight)}px\`);
+  // On a phone the bar is a head of its own (styles.css, data-top; Braz, 2026-11-29: "vamos fazer um hambúrguer menu
+  // no topo superior esquerdo… search vai ficar do lado direito"): the menu's sign at the top left, the search and
+  // Backend at the top right, the page running under them; --navh is the room they take at the top, as on a desk.
+  // (From 2026-11-28 to 2026-11-29 it was a dock at the window's foot: "não tá rolando esse menu na base".)
+  const top = isCompact();
+  body.toggleAttribute('data-top', top);
+  nav.toggleAttribute('data-top', top);
+  if (!top) setMenu(false);
+  seatWho();
+  rootStyle.setProperty('--navh', \`\${top ? nav.offsetHeight : Math.max(nav.offsetHeight, navClear)}px\`);
+  rootStyle.setProperty('--navh-x', \`\${top ? 0 : Math.max(0, navClear - nav.offsetHeight)}px\`);
 }
 /** On a desk the room the bar keeps over every sheet (Braz, 2026-11-29: "veja a distância para a navbar, meça tudo no
     site"): at rest the island stands a step larger than the bar's own height (--bar-k), and what stood on a sheet's
@@ -817,16 +824,10 @@ function setNavHeight(): void {
     it, less the page's margin (relayout measures it once the island is sized; tools/probes/clearance.mjs checks every
     page). */
 let navClear = 0, navFixing = false;
-// The dock stays over the keyboard while it is written in (a phone's keyboard lies over the page's foot, and the dock
-// with it): what the keyboard takes of the window is read from the visual viewport, and the dock lifted by that much.
+// What the window shows over a phone's keyboard (the visual viewport): what the search answers ends over it (--vvh).
 {
   const vv = window.visualViewport;
-  const lift = () => {
-    if (!vv) return;
-    const kb = body.hasAttribute('data-dock') ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
-    rootStyle.setProperty('--kb', \`\${kb < 60 ? 0 : Math.round(kb)}px\`);
-    rootStyle.setProperty('--vvh', \`\${Math.round(vv.height)}px\`);
-  };
+  const lift = () => { if (vv) rootStyle.setProperty('--vvh', \`\${Math.round(vv.height)}px\`); };
   vv?.addEventListener('resize', lift); vv?.addEventListener('scroll', lift);
   lift();
 }
@@ -987,16 +988,22 @@ function layoutHome(): void {
   // Where the open question would not stand whole on the line from the sentence's column (a tablet upright), the line
   // and what answers it take the sheet from the margin, as on a phone: its + on the line, no gutter being left to
   // hang it in.
+  // A phone's cover has no line to ask on (Braz, 2026-11-29: "a parte do What would you like to know tá meio
+  // desequilibrando, fica muito pequeno, vamos retirá-la, e esperar que o usuário clique em search"): the search in the
+  // head is the way, and takes the whole head when it is pressed. The reel follows the sentence.
+  const asks = !compact;
+  askEl.style.display = asks ? '' : 'none';
   let ac = compact ? 1 : 4;
   askEl.toggleAttribute('data-margin', ac === 1);
-  let a0 = sayR + 2, askR = block(askEl, a0, ac, cols, $('.ak-top', askEl));
+  const askRows = (r: number) => (asks ? block(askEl, r, ac, cols, $('.ak-top', askEl)) : 0);
+  let a0 = asks ? sayR + 2 : sayR + 1, askR = askRows(a0);
   if (ac > 1) {
     const i = $('.ak-i', askEl), cs = getComputedStyle(i), pen = document.createElement('canvas').getContext('2d')!;
     pen.font = \`\${cs.fontWeight} \${cs.fontSize} \${cs.fontFamily}\`;
-    if (pen.measureText(OPEN).width > $('.ak-field', askEl).clientWidth) { ac = 1; askEl.setAttribute('data-margin', ''); askR = block(askEl, a0, ac, cols, $('.ak-top', askEl)); }
+    if (pen.measureText(OPEN).width > $('.ak-field', askEl).clientWidth) { ac = 1; askEl.setAttribute('data-margin', ''); askR = askRows(a0); }
   }
   // a row less of paper where that row would leave the reel and its cue cut by the first screen's foot
-  if (a0 - 1 + askR + fr > G.rows && a0 - 2 + askR + fr <= G.rows) { a0 -= 1; askR = block(askEl, a0, ac, cols, $('.ak-top', askEl)); }
+  if (asks && a0 - 1 + askR + fr > G.rows && a0 - 2 + askR + fr <= G.rows) { a0 -= 1; askR = askRows(a0); }
   let r0 = a0 + askR;
   // On a phone where the reel and its cue cannot both stand on the first screen, the film stands whole at its foot,
   // the line on it, and its cue starts under the fold instead of being cut by it.
@@ -1016,13 +1023,13 @@ function layoutHome(): void {
         sayR = block(say, 1, 1, cols, sayIn);
       }
     }
-    if (at - askR > sayR) { a0 = at - askR; askR = block(askEl, a0, ac, cols, $('.ak-top', askEl)); r0 = a0 + askR; }
+    if (at - askR > sayR) { a0 = at - askR; askR = askRows(a0); r0 = a0 + askR; }
   }
-  ansEl.style.display = ansIn.childElementCount ? '' : 'none';
+  ansEl.style.display = asks && ansIn.childElementCount ? '' : 'none';
   // (nothing starts in the foot of the first screen: not an answer, where the line stands at the foot of a small
   // phone's, nor the reel after an answer that ends on the last whole row. Found with answers of two and three rows,
   // 2026-11-28)
-  if (ansIn.childElementCount) {
+  if (asks && ansIn.childElementCount) {
     if (r0 === G.rows + 1) r0 += 1;
     r0 += block(ansEl, r0, ac, cols, ansIn);
     if (r0 === G.rows + 1) r0 += 1;
@@ -1298,7 +1305,12 @@ function layoutWork(): void {
   } else {
     // A phone reads one project at a time: its picture the width of the sheet, in its own proportion, then its text.
     // Never more rows than a sheet shows with the name under it: a taller picture is fitted to them by its height.
-    const most = Math.max(2, G.rows - 2);
+    // (the rows the first name takes, measured: two until its title went up a size on a phone, 2026-11-29; a phone
+    // lying down then cut it at the first screen's foot)
+    const t1 = one.find((x) => x.it.kind === 'text');
+    let nameRows = 2;
+    if (t1) { t1.el.style.margin = ''; t1.el.removeAttribute('data-wide'); t1.el.style.gridArea = \`1 / 1 / span 1 / span \${cols}\`; nameRows = Math.max(2, rowsFor($('.wt-in', t1.el))); }
+    const most = Math.max(2, G.rows - nameRows);
     let first = true;
     for (const x of one) {
       if (x.it.kind === 'text') {
@@ -2003,7 +2015,8 @@ function layoutCase(id: CaseId): void {
       if (ko) {
         // The overview's answers: all of them across where the sheet holds as many columns, else four across on a
         // sheet of four and two on a narrower; an answer left over by itself takes its row.
-        const n = ko.querySelectorAll('.ov').length, ok = n <= kmax ? n : kmax >= 4 ? 4 : 2;
+        // (and one under another where two across would leave each a line of some twenty letters: a phone upright)
+        const n = ko.querySelectorAll('.ov').length, ok0 = n <= kmax ? n : kmax >= 4 ? 4 : 2, ok = (W + G.g) / ok0 - G.g < 28 * letter() ? 1 : ok0;
         ko.style.setProperty('--ok', String(ok));
         ko.toggleAttribute('data-odd', n % ok === 1);
         stand(ko);
@@ -2454,6 +2467,16 @@ function relayout(): void {
   rootStyle.setProperty('--ps-lh', \`\${plh.toFixed(3)}px\`);
   rootStyle.setProperty('--ps-fs', \`\${pfs.toFixed(2)}px\`);
   rootStyle.setProperty('--ps-rise', \`\${riseOf(pfs, plh).toFixed(2)}px\`);
+  // A phone's middle size (Braz, 2026-11-29: "dá um tapa geral na tipografia do mobile… espaçamento, type ramp").
+  // Measured that day: 42, 15 and 12 px in use, nothing between a headline and what is read (2.8 times apart), and a
+  // thing's name told from its text by capitals alone. One step, a quarter over the text and on a quarter more of its
+  // leading (four of its lines stand on five of the text's, so it keeps the grid; the labels stand a quarter under
+  // the text, so the three are one scale): what opens a page or a part, and the names of things (styles.css, "A
+  // phone's type"). On a desk it is the reading size, which is that step already.
+  const mlh = isCompact() ? G.lh * 1.25 : plh, mfs = isCompact() ? Math.round(G.size * 1.25 * 4) / 4 : pfs;
+  rootStyle.setProperty('--md-lh', \`\${mlh.toFixed(3)}px\`);
+  rootStyle.setProperty('--md-fs', \`\${mfs.toFixed(2)}px\`);
+  rootStyle.setProperty('--md-rise', \`\${riseOf(mfs, mlh).toFixed(2)}px\`);
   // The fourth size, for a sentence set large: on a desk two lines of capitals to a row, on a phone capitals on two
   // lines of the small text; a gutter between one line of capitals and the next.
   // Two lines of capitals to a row; a gutter between one line and the next, and never less than a comma falls.
@@ -3607,6 +3630,9 @@ const askSheet = mountAsk(askEl, { act: askAct, from: () => (isCase(view) ? view
 const isleForm = $('.ak-form', askEl);
 $('.isle-fi', isle).append(isleForm);
 isleOut.append($('.ak-pan', askEl));
+// (on a phone, who is asking stands in the island's answers until something is found or answered: styles.css,
+// .isle[data-answers])
+{ const out = isleOut.querySelector<HTMLElement>('.ak-out'); if (out) new MutationObserver(() => isle.toggleAttribute('data-answers', out.childElementCount > 0)).observe(out, { childList: true }); }
 for (const ev of ['pointerdown', 'input'] as const) isleForm.addEventListener(ev, () => isleForm.setAttribute('data-armed', ''));
 const AFTER_COVER = '.hc-reel, .hc-mast, .hc-lead, .hc-facts, .hc-marks, .hc-work, .hc-quote, .hc-close, .hc-xp, .ch-head, .ch-text, .ch-route, .h-end';
 /** Ask on the cover: the answer takes room under the line, and what stands under the cover moves down to give it: the
@@ -3698,11 +3724,13 @@ function markLoc(cut = false): void {
   const was = isleCur ?? null;
   isleCur = b;
   for (const x of [navHome, ...idxEls]) x.setAttribute('aria-current', String(x === b));
-  if (!cut && b && isle.hasAttribute('data-mini')) { setMini(false, was); return; }
-  cutRun++; isleOn.style.transition = '';
   if (cut) isle.setAttribute('data-cut', '');
   const q = getComputedStyle(isle).getPropertyValue('--ri').trim() || '7px'; // the corners within the island
-  if (b) {
+  // (a phone's menu: its pages one under another, the cut on the current row, sliding down or up to the next)
+  if (nav.hasAttribute('data-top')) {
+    if (b) { const T = b.offsetTop, B = isleGo.offsetHeight - b.offsetTop - b.offsetHeight; isleOn.style.clipPath = \`inset(\${num(T)}px 0 \${num(B)}px 0 round \${q})\`; onL = null; }
+    else isleOn.style.clipPath = \`inset(50% 0 50% 0 round \${q})\`;
+  } else if (b) {
     const L = b.offsetLeft, R = isleGo.offsetWidth - b.offsetLeft - b.offsetWidth;
     if (!cut && onL !== null && Math.abs(L - onL) > 0.5) rubber(onL, L, R);
     isleOn.style.clipPath = \`inset(0 \${num(R + ON_ROOM)}px 0 \${num(L + ON_ROOM)}px round \${q})\`;
@@ -3710,52 +3738,33 @@ function markLoc(cut = false): void {
   } else { isleOn.style.clipPath = \`inset(0 50% 0 50% round \${q})\`; onL = null; }
   if (cut) requestAnimationFrame(() => requestAnimationFrame(() => isle.removeAttribute('data-cut')));
 }
-/** The cut kept on the current while the index changes its widths (the dock folding or opening): measured every frame
-    for \`ms\`; where \`from\` is given (another page chosen while it opens), carried from it to the current on the spring's
-    points, both measured as they move. */
-let cutRun = 0;
-const springAt = (t: number) => { const n = SPRING.length - 1; if (n < 1) return t; const x = Math.min(1, Math.max(0, t)) * n, i = Math.min(n - 1, Math.floor(x)); return SPRING[i] + (SPRING[i + 1] - SPRING[i]) * (x - i); };
-function followCut(ms: number, from: HTMLElement | null = null): void {
-  const run = ++cutRun, t0 = performance.now(), q = getComputedStyle(isle).getPropertyValue('--ri').trim() || '7px';
-  isleOn.style.transition = 'none';
-  const step = () => {
-    if (run !== cutRun) return;
-    const t = ms > 0 ? (performance.now() - t0) / ms : 1, b = isleCur;
-    if (b) {
-      let l = b.offsetLeft, r = l + b.offsetWidth;
-      if (from && from !== b) { const k = springAt((performance.now() - t0) / 560), fl = from.offsetLeft, fr = fl + from.offsetWidth; l = fl + (l - fl) * k; r = fr + (r - fr) * k; }
-      isleOn.style.clipPath = \`inset(0 \${num(isleGo.offsetWidth - r + ON_ROOM)}px 0 \${num(l + ON_ROOM)}px round \${q})\`;
-      onL = b.offsetLeft;
-    }
-    if (t < 1) requestAnimationFrame(step); else isleOn.style.transition = '';
-  };
-  requestAnimationFrame(step);
+/** A phone's menu, open or shut (styles.css, data-menu): the sign's square grown into its card, the pages under it;
+    shut again by its sign, by a page chosen, by a press or a scroll of the page under it, by Escape. */
+function setMenu(on: boolean): void {
+  if (!nav.hasAttribute('data-top')) on = false;
+  if (nav.hasAttribute('data-menu') === on) return;
+  nav.toggleAttribute('data-menu', on);
+  isleM.setAttribute('aria-expanded', String(on));
+  isleM.setAttribute('aria-label', on ? 'Close the menu' : 'Menu');
+  if (on) barRest(true);
 }
-/** The dock folded to its signs, or open on its words (Braz, 2026-11-29: "quando rola scroll, a barra de menu deve ser
-    comprimida… os nomes viram todos ícones, como menu do Instagram, e aí dependendo do behavior do usuário volta a
-    ficar escrito os principais itens"). Only the dock folds. */
-function setMini(on: boolean, from: HTMLElement | null = null): void {
-  if (!nav.hasAttribute('data-dock')) on = false;
-  if (isle.hasAttribute('data-mini') === on) return;
-  isle.toggleAttribute('data-mini', on);
-  followCut(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 640, from);
-}
-// Down a page past its top, the words give way to their signs; a little way back up, at a page's top or its end, on
-// another page or with the search open, the words come back.
-{
-  const last = new WeakMap<Element, number>();
-  let acc = 0;
-  document.addEventListener('scroll', (e) => {
-    const t = e.target;
-    if (!(t instanceof HTMLElement) || !t.classList.contains('pan')) return;
-    const y = t.scrollTop, dy = y - (last.get(t) ?? y);
-    last.set(t, y);
-    if (!t.closest('.view.on') || !nav.hasAttribute('data-dock')) return;
-    if (nav.hasAttribute('data-find')) { acc = 0; setMini(false); return; }
-    if (y < 48 || t.scrollHeight - t.clientHeight - y < 24) { acc = 0; setMini(false); return; }
-    acc = dy > 0 ? Math.max(0, acc) + dy : Math.min(0, acc) + dy;
-    if (acc > 28) setMini(true); else if (acc < -36) setMini(false);
-  }, { capture: true, passive: true });
+// (a press on the page under the open menu shuts it and presses nothing: the click that follows it is taken; a press
+// on the head's other things, the search or Backend, shuts it and does what it asks)
+let menuAte = 0;
+document.addEventListener('pointerdown', (e) => {
+  const t = e.target as Element;
+  if (!nav.hasAttribute('data-menu') || t.closest('.isle-m, .isle-ix')) return;
+  setMenu(false);
+  if (!t.closest('.nav')) menuAte = performance.now();
+}, { capture: true, passive: true });
+document.addEventListener('click', (e) => { if (menuAte && performance.now() - menuAte < 700) { e.preventDefault(); e.stopPropagation(); } menuAte = 0; }, true);
+/** Who is asking (the three signs the cover's line has under it) stands in the island's answers on a phone, where
+    the cover has no line of its own; on a desk, under the bar's line as it was. */
+function seatWho(): void {
+  const who = askEl.querySelector<HTMLElement>('.ak-who') ?? isleOut.querySelector<HTMLElement>('.ak-who'), opts = askEl.querySelector<HTMLElement>('.ak-opts'), pan = isleOut.querySelector<HTMLElement>('.ak-pan');
+  if (!who || !opts || !pan) return;
+  if (nav.hasAttribute('data-top')) { if (who.parentElement !== pan) pan.prepend(who); }
+  else if (who.parentElement !== opts) opts.prepend(who);
 }
 
 /** The island as rubber (Braz, 2026-11-28: "o ideal é que a própria barra interativa agisse como uma borracha… no
@@ -3810,25 +3819,22 @@ const navName = $('.name', nav);
 /** The island closed, as wide as what it holds; open, as wide as the field it gains allows: on its own line beside
     the index where that holds the field's least width (the address giving way where it must), else under it. */
 function sizeIsle(): void {
-  // The dock (a phone): the island across the window's foot, as wide as the window leaves it beside Backend's sign,
-  // its things spread; the search on a line of its own over the index. Nothing to measure but whether its words fit.
-  if (nav.hasAttribute('data-dock')) {
+  // A phone's head: nothing to fit but the menu's card, as wide as its longest word and as tall as its rows
+  // (styles.css reads --mw and --mh: the ground is laid at that size and cut to the sign's square until it opens).
+  if (nav.hasAttribute('data-top')) {
     isle.removeAttribute('data-measure'); isle.removeAttribute('data-tight');
     isle.style.setProperty('--isle-dx', '0px');
     isle.style.removeProperty('--w0'); isle.style.removeProperty('--w1');
     nav.setAttribute('data-bedot', ''); nav.style.setProperty('--bar-k', '1');
     nav.setAttribute('data-noname', ''); nav.setAttribute('data-noname-open', '');
-    isle.dataset.mode = 'stack';
-    // (its things' own widths and gutters: their reach, a little wider than they are, is not counted)
-    const its = Array.from(isleGo.children) as HTMLElement[], ons = Array.from(isleOn.children) as HTMLElement[];
-    const mini = isle.hasAttribute('data-mini');
-    isle.removeAttribute('data-mini');
-    [...its, ...ons].forEach((e) => e.style.removeProperty('--w'));
-    const need = its.reduce((a, e) => a + e.offsetWidth, 0) + 6 * (its.length - 1);
-    if (need > isleGo.clientWidth + 0.5) isle.setAttribute('data-tight', '');
-    // each word's width, the same on the cut's copy: the fold runs from it to a sign's square and back
-    its.forEach((e, k) => { const w = \`\${e.offsetWidth}px\`; e.style.setProperty('--w', w); ons[k]?.style.setProperty('--w', w); });
-    if (mini) isle.setAttribute('data-mini', '');
+    isle.dataset.mode = 'head';
+    const its = Array.from(isleGo.children) as HTMLElement[];
+    const word = Math.max(0, ...its.map((e) => e.querySelector<HTMLElement>('.l, .hl')?.getBoundingClientRect().width ?? 0));
+    const cs = getComputedStyle(nav), row = parseFloat(cs.getPropertyValue('--hd-row')) || 46, hd = parseFloat(cs.getPropertyValue('--hd')) || 44;
+    // (never wider than the head leaves beside the search and Backend)
+    const room = nav.clientWidth - 2 * margin - 2 * (hd + 8);
+    isle.style.setProperty('--mw', \`\${Math.min(room, Math.ceil(word) + 2 * 12 + 2 * 3 + 28)}px\`);
+    isle.style.setProperty('--mh', \`\${hd + its.length * row + (its.length - 1) * 2 + 3}px\`);
     if (!rsBtn.hidden) rsBtn.setAttribute('data-under', '');
     return;
   }
@@ -3883,7 +3889,8 @@ function sizeIsle(): void {
   }
 }
 function openIsle(): void {
-  setMini(false);
+  setMenu(false);
+  if (nav.hasAttribute('data-top')) barRest(true);
   sizeIsle();
   nav.setAttribute('data-find', '');
   isleQ.setAttribute('aria-expanded', 'true');
@@ -3893,7 +3900,11 @@ function shutIsle(): void {
   isleQ.setAttribute('aria-expanded', 'false');
   isleForm.removeAttribute('data-armed');
 }
-isle.addEventListener('keydown', (e) => { if (e.key === 'Escape' && askOpen()) { e.preventDefault(); e.stopPropagation(); closeAsk(true); } });
+isle.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (askOpen()) { e.preventDefault(); e.stopPropagation(); closeAsk(true); }
+  else if (nav.hasAttribute('data-menu')) { e.preventDefault(); e.stopPropagation(); setMenu(false); isleM.focus({ preventScroll: true }); }
+});
 
 function syncURL(): void {
   const q = new URLSearchParams();
@@ -4309,8 +4320,10 @@ nav.addEventListener('click', (e) => {
   closeSpec();
   if (t.closest('.isle-q')) { if (askOpen()) askSheet.open(); else openAsk(); return; }
   closeAsk();
+  // a phone's menu: its sign opens and shuts it; a page chosen, the cut slides to its row and the card shuts after it
+  if (t.closest('.isle-m')) { setMenu(!nav.hasAttribute('data-menu')); return; }
   const g = t.closest<HTMLElement>('[data-go]');
-  if (g) goTo(g.dataset.go!);
+  if (g) { const open = nav.hasAttribute('data-menu'); if (open) menuChose = performance.now(); goTo(g.dataset.go!); if (open) window.setTimeout(() => setMenu(false), isReduced() ? 0 : 320); }
 });
 
 for (const [id, pan] of Object.entries(pans) as Array<[View, HTMLElement]>) {
@@ -4649,7 +4662,7 @@ async function resetRead(): Promise<void> {
   // the smallest, a capital's) keeps its words until the line reaches it, and they leave it under the line, as it
   // passes, one picture after another down the window
   const changed = applyRead([]);
-  const S = slow(), top = body.hasAttribute('data-dock') ? 0 : nav.offsetHeight, bottom = innerHeight, H = Math.max(1, bottom - top);
+  const S = slow(), top = body.hasAttribute('data-top') ? 0 : nav.offsetHeight, bottom = innerHeight, H = Math.max(1, bottom - top);
   const D = Math.max(700, Math.min(1400, H * 1.4)) * S;
   if (changed.length) runLine(top, bottom, 0, innerWidth, D);
   const seen = (h: HTMLElement) => { const r = h.getBoundingClientRect(); return r.width >= 48 && r.height >= 48 && r.bottom > top && r.top < bottom && r.right > 0 && r.left < innerWidth && !!h.querySelector(':scope > .rd') && getComputedStyle(h).visibility !== 'hidden'; };
