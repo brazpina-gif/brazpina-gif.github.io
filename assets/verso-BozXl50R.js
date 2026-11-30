@@ -90,7 +90,24 @@ const TURNS = new Set(['knob', 'pot']), THROWS = new Set(['toggle', 'slide', 'di
 type Ex = NonNullable<ReturnType<typeof expansion>>;
 interface Aside { W: number; solid: boolean; key: number; B: Board | null; ex: Map<number, Ex | null>; wk: Worker | null; waits: Array<() => void> }
 let aside: Aside | null = null, asideKey = 1e6;
-const solidHere = (reduced: boolean) => !reduced && new URLSearchParams(location.search).get('verso') !== '2d' && webgl2();
+// A phone whose browser killed the page while the back stood open and in sight (the page then loads again from its
+// first screen: Braz, 2026-11-29, "do nada volta pra tela") opens the back as its drawing alone from then on, for a
+// week: no scene, nothing heavy to hold. The tab remembers that the back is open (sessionStorage, which a tab keeps
+// when its page is loaded again); a page that loads and finds that note was killed there. Never on a desk. \`?verso=3d\`
+// forgets it.
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const kept = (which: 'session' | 'local'): Storage | null => { try { return which === 'session' ? window.sessionStorage : window.localStorage; } catch { return null; } };
+if (TOUCH) { try { if (kept('session')?.getItem('vs.open')) { kept('session')!.removeItem('vs.open'); kept('local')?.setItem('vs.flat', String(Date.now())); } } catch { /* nothing kept: nothing known */ } }
+const flatHere = (): boolean => {
+  if (!TOUCH) return false;
+  try {
+    if (new URLSearchParams(location.search).get('verso') === '3d') { kept('local')?.removeItem('vs.flat'); return false; }
+    const t = Number(kept('local')?.getItem('vs.flat') ?? 0);
+    return t > 0 && Date.now() - t < 7 * 864e5;
+  } catch { return false; }
+};
+const noteOpen = (on: boolean): void => { if (!TOUCH) return; try { if (on) kept('session')?.setItem('vs.open', '1'); else kept('session')?.removeItem('vs.open'); } catch { /* nothing kept */ } };
+const solidHere = (reduced: boolean) => !reduced && new URLSearchParams(location.search).get('verso') !== '2d' && !flatHere() && webgl2();
 /** The board for this window laid aside in the worker (once per width). */
 export function prepare(reduced: boolean): void {
   const W = innerWidth, solid = solidHere(reduced);
@@ -124,6 +141,16 @@ const tick = (name: string): void => { if (!(import.meta as unknown as { env?: {
 export function openVerso(host: VersoHost): Verso {
   const reduced = host.reduced();
   const coarse = matchMedia('(pointer: coarse)').matches;
+  // A phone or a tablet, since 2026-11-29 (Braz: "o modo backend no celular está muuuuuuuito ruim e bugado… super lento,
+  // coisas carregando aos poucos"): the panel is the scroller's own content there (\`nat\`), and runs under a finger as
+  // any page does, by the browser, with none of this page's frames in the way. On a desk the stage stays with the window
+  // and the panel is moved in it each frame, drawing and parts together; under a finger that made every frame this page
+  // was busy in (a part built, a board laid, a picture sent to the GPU, a board's drawing shown) a frame the whole
+  // panel stood still, and a phone's frames are busy often (in Safari's engine, on a fast Mac at a phone's size:
+  // seventeen frames over 34 ms in one run down, up to 81 ms, where Chrome showed one). Now the drawing is laid in the
+  // scroller and the parts' canvas stands in it too, at the window's place, a half window taller above and below
+  // (versosolid.ts, \`pad\`): this page's frames only bring the canvas along and draw what moves on it.
+  const nat = coarse;
   const el = document.createElement('section');
   el.className = 'vs';
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Verso: the back of the site');
@@ -164,6 +191,7 @@ export function openVerso(host: VersoHost): Verso {
     readout.hidden = !t;
   };
   const solidCanvas = el.querySelector<HTMLCanvasElement>('.vs-solid')!;
+  if (nat) { el.setAttribute('data-nat', ''); world.appendChild(solidCanvas); }
   // the parts stand in three dimensions where they can; ?verso=2d keeps the drawing as it was (backups/verso-2d-2026-11-23)
   let solid = solidHere(reduced);
   let solids: Solids | null = null;
@@ -359,7 +387,8 @@ export function openVerso(host: VersoHost): Verso {
   //    time to spare, so that no frame waits for a board to be built; what is built is sealed into the drawing at the
   //    end of each stretch of the panel
   //    (\`then\`: what a stretch's end is waited for by; \`y\`: where a stretch of parts stands, to bring the nearest first)
-  type Job = { s: Board['solids']; c: Board['cables']; seal: boolean; y?: number; then?: () => void };
+  //    (\`y1\`: where a stretch ends, with \`y\` the stretch a phone weighs against its reach)
+  type Job = { s: Board['solids']; c: Board['cables']; seal: boolean; y?: number; y1?: number; then?: () => void };
   const jobs: Job[] = [];
   const DEVV = !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV;
   let pumping = false, hotRaf = 0, hotSince = 0;
@@ -368,8 +397,11 @@ export function openVerso(host: VersoHost): Verso {
   // is a frame the whole board stands still; and a phone has no idle moments to offer (no requestIdleCallback in
   // Safari), so the building ran on a clock, through the fling. What is not built yet shows as its drawing until the
   // board rests; then the nearest comes first (reorder), in larger bites.
-  let movedAt = 0, fingerOn = false;
-  const onTheMove = () => coarse && (fingerOn || performance.now() - movedAt < 450); // (a finger on the glass, or the board not yet at rest half a second)
+  let movedAt = 0, fingerOn = false, fingerAt = 0;
+  // (Since 2026-11-29 a phone's panel runs by the browser, \`nat\`: what is built no longer holds it, so it is built
+  // through the scroll again, the nearest first; only a finger just put down is waited for, so the scroll it starts
+  // starts at once.)
+  const onTheMove = () => coarse && !nat && (fingerOn || performance.now() - movedAt < 450); // (a finger on the glass, or the board not yet at rest half a second)
   // hot while the site's picture fails over the back (main.ts sets the pace); idle where the back shows itself
   let pace: 'hot' | 'rest' | 'idle' = host.turn && !reduced ? 'hot' : 'idle';
   const HOT_MS = 16; // a frame's worth of building, every frame, while the failing picture hides an uneven frame
@@ -402,16 +434,92 @@ export function openVerso(host: VersoHost): Verso {
     // (never hot for long: whoever set it and went away leaves the back to its idle moments)
     if (performance.now() - hotSince > 6000) { pace = 'idle'; schedule(); return; }
     const t0 = performance.now();
-    while (jobs.length && performance.now() - t0 < HOT_MS) if (step(S) || sealOver(S, SEAL_MS)) break;
-    if (jobs.length) hotRaf = requestAnimationFrame(pumpHot);
+    while (jobs.length && performance.now() - t0 < (coarse ? 22 : HOT_MS)) if (step(S) || sealOver(S, SEAL_MS)) break;
+    // (a phone builds four or five times slower, and the failing picture's own frames took more than half of each
+    // frame there: its building runs on a clock under the picture, most of the time its, the picture failing less often)
+    if (jobs.length) hotRaf = coarse ? window.setTimeout(pumpHot, 0) : requestAnimationFrame(pumpHot);
   };
   const ric = (window as Window & { requestIdleCallback?: (f: (d: IdleDeadline) => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  // ── A phone holds what stands near the reader, and no more (2026-11-29). Its panel is sixty windows long, and all of
+  //    it built weighed 1.2 GB (the boards' vertices 874 MB, the cables 133, the pictures on parts 160): a phone's
+  //    browser kills a page long before that and loads it again, from its first screen ("do nada volta pra tela").
+  //    So there only what is within reach of the window is built: a window behind the way it is going, two and a half
+  //    ahead; the rest waits in the queue. And when what has been built on the way weighs more than HOLD_MB, the
+  //    scene is let go and what is within reach laid again (rewind), behind a picture of the canvas as it stood.
+  const REACH_BACK = 1, REACH_AHEAD = 2.5, HOLD_MB = 190;
+  let goingUp = false, rewinds = 0, weighedAt = 0, rewoundAt = -1e9, stillCv: HTMLCanvasElement | null = null, stillAt = 0, solidMod: typeof import('./versosolid') | null = null;
+  // Where a fling will leave the reader: a phone's scroll runs out over about half a second of the speed it has (iOS:
+  // 0.998 of it kept each millisecond). While the panel runs fast, what is built is what stands where it will come to
+  // rest, not what it flies past: flown past, a board's parts were built to be thrown away a screen later, and what
+  // was thrown away is what a phone's browser kills the page for.
+  const LAND_S = 0.5, FAST = 1400;
+  let vel = 0, velAt = 0, velY = scroller.scrollTop;
+  const speedNow = () => (performance.now() - velAt > 140 ? 0 : vel);
+  const landing = () => { const v = speedNow(); return Math.abs(v) < FAST ? scrollAt : Math.max(0, Math.min(B.H - viewH, scrollAt + v * LAND_S)); };
+  const reachOf = (): [number, number] => { const at = landing(); return goingUp ? [at - viewH * REACH_AHEAD, at + viewH * (1 + REACH_BACK)] : [at - viewH * REACH_BACK, at + viewH * (1 + REACH_AHEAD)]; };
+  /** The next of what is to be built that stands within reach (its place in the queue), parts before cables: -1, none. */
+  const pickNear = (): number => {
+    const [r0, r1] = reachOf();
+    let cab = -1;
+    for (let i = 0; i < jobs.length; i++) {
+      const j = jobs[i];
+      if (j.then && !j.s.length && !j.c.length) return cab >= 0 ? cab : i; // (what waits for a stretch's end, in its turn)
+      if (j.y === undefined) { if (cab < 0) cab = i; continue; }
+      if ((j.y1 ?? j.y) < r0 - 60 || j.y > r1) continue;
+      if (j.s.length || !j.c.length) return i;
+      if (cab < 0) cab = i;
+    }
+    return cab;
+  };
+  /** How much within reach is still to be built (for the probes, and to know when a rewind has laid what is near). */
+  const nearLeft = (): number => { const [r0, r1] = reachOf(); let n = 0; for (const j of jobs) { if (j.y === undefined || (j.y1 ?? j.y) < r0 - 60 || j.y > r1) continue; n += j.s.length + j.c.length; } return n; };
+  // (its pixels given back at once: a canvas taken off the page keeps them until the collector comes)
+  const dropStill = () => { if (stillCv) { stillCv.remove(); stillCv.width = 0; stillCv.height = 0; stillCv = null; solids?.hold(false); } };
+  /** The scene let go, what is within reach laid again from the queue: the canvas's last picture stands in its place,
+   *  where it stood, until what is near is built (or three seconds have passed). What the reader left as it was on the
+   *  boards is put back by the machine as the parts come to stand (versomachine.ts, restore). */
+  const rewind = () => {
+    const m = solidMod, S = solids;
+    if (!m || !S || runner || left || stillCv || drag || finger || penHeld) return;
+    const pic = S.still();
+    if (pic) { stillCv = pic; stillAt = performance.now(); world.appendChild(pic); }
+    S.dispose();
+    jobs.length = 0; unsealed = 0;
+    solids = m.laySolids({ canvas: solidCanvas, scroller, solids: [], cables: [], pad: nat ? 0.5 : 0 });
+    if (!solids) { dropStill(); return; }
+    if (pic) solids.hold(true);
+    queue(B.solids, B.cables, scrollAt);
+    orderedAt = rewoundAt = scrollAt;
+    rewinds++;
+  };
+  if (DEVV) Object.assign(window, { __vsNear: () => nearLeft(), __vsWeight: () => Math.round(solids?.weight() ?? 0), __vsRewinds: () => rewinds, __vsRewind: () => rewind() });
   const pump = (d?: IdleDeadline) => {
     pumping = false;
     const S = solids;
     if (!S || left) { jobs.length = 0; return; }
     if (pace !== 'idle') { schedule(); return; }
     if (onTheMove()) { pumping = true; setTimeout(() => pump(), 120); return; }
+    if (nat) {
+      // (a finger just down: nothing for a moment, so the scroll it starts is not kept waiting)
+      if (fingerOn && performance.now() - fingerAt < 140) { pumping = true; setTimeout(() => pump(), 30); return; }
+      const t0 = performance.now();
+      let any = false;
+      while (performance.now() - t0 < 9) {
+        const i = pickNear();
+        if (i < 0) break;
+        if (i > 0) jobs.unshift(...jobs.splice(i, 1));
+        any = true;
+        if (step(S) || sealOver(S, SEAL_MS)) break;
+      }
+      // (the picture standing in for the scene goes once what is near stands again)
+      if (stillCv && (nearLeft() === 0 || performance.now() - stillAt > 3000)) { if (unsealed) { S.seal(); unsealed = 0; } dropStill(); }
+      // (weighed twice a second: past what a phone holds, the scene is let go and what is near laid again; never twice
+      // in one place: where what is within reach alone weighs more than that, it is held)
+      const now = performance.now();
+      if (!stillCv && now - weighedAt > 500 && Math.abs(speedNow()) < FAST) { weighedAt = now; if (Math.abs(scrollAt - rewoundAt) > viewH * 2 && S.weight() > HOLD_MB) rewind(); }
+      if (jobs.length) { pumping = true; setTimeout(() => pump(), any ? 6 : 180); }
+      return;
+    }
     // (as much as the frame leaves; when the browser had none to give for a long while, one step only; a phone at rest
     // gives half a frame at a time)
     const t0 = performance.now(), budget = d && !d.didTimeout ? Math.min(12, Math.max(1, d.timeRemaining() - 1.5)) : coarse ? 7 : 3;
@@ -420,8 +528,8 @@ export function openVerso(host: VersoHost): Verso {
   };
   const schedule = () => {
     if (pace === 'rest') return;
-    if (pace === 'hot') { if (!hotRaf) { if (!hotSince) hotSince = performance.now(); hotRaf = requestAnimationFrame(pumpHot); } return; }
-    if (pumping) return; pumping = true; if (ric) ric(pump, { timeout: 1500 }); else setTimeout(() => pump(), 20);
+    if (pace === 'hot') { if (!hotRaf) { if (!hotSince) hotSince = performance.now(); hotRaf = coarse ? window.setTimeout(pumpHot, 0) : requestAnimationFrame(pumpHot); } return; }
+    if (pumping) return; pumping = true; if (nat) setTimeout(() => pump(), 6); else if (ric) ric(pump, { timeout: 1500 }); else setTimeout(() => pump(), 20);
   };
   const setPace = (p: 'hot' | 'rest' | 'idle') => { if (p === pace) return; pace = p; hotSince = p === 'hot' ? performance.now() : 0; if (jobs.length) schedule(); };
   /** Where the reader has gone far from what is being built, the stretches of parts nearest the window come first
@@ -436,18 +544,38 @@ export function openVerso(host: VersoHost): Verso {
     jobs.length = 0; jobs.push(...head, ...parts, ...others);
   };
   /** A stretch of the panel's parts and cables to build, in order of where they stand, sealed every 300 px. */
-  const yOf = (q: object): number => { const o2 = q as { r?: { y: number } | number; c?: Pt; pts?: Pt[]; a?: Pt; y?: number; poly?: Pt[] }; return typeof o2.r === 'object' ? o2.r.y : o2.c ? o2.c.y : o2.pts?.length ? o2.pts[0].y : o2.a ? o2.a.y : typeof o2.y === 'number' ? o2.y : o2.poly?.length ? o2.poly[0].y : 0; };
+  // (a piece of a long part, a spine's posts or the water's brackets three at a time, stands where its first one
+  // does: all a board's pieces stood at the board's head, so the first screens waited for the whole spine, 58 steps of
+  // posts and 86 of brackets, most of them screens away)
+  const pieceY = new WeakMap<object, number>();
+  const yOf = (q: object): number => { const py = pieceY.get(q); if (py !== undefined) return py; const o2 = q as { r?: { y: number } | number; c?: Pt; pts?: Pt[]; a?: Pt; y?: number; y0?: number; poly?: Pt[] }; return typeof o2.r === 'object' ? o2.r.y : o2.c ? o2.c.y : o2.pts?.length ? o2.pts[0].y : o2.a ? o2.a.y : typeof o2.y === 'number' ? o2.y : typeof o2.y0 === 'number' ? o2.y0 : o2.poly?.length ? o2.poly[0].y : 0; };
+  /** Where a part ends down the panel: a board's foot, the far end of a spine, a pipe, a rail or a duct, a tall part's
+   *  bottom (a piece of a long part stands where it is put). A phone builds what is within reach of the window, and a
+   *  part that starts above it and runs down into it is within reach too: until 2026-11-29 a board's spine and its
+   *  water stood at nought (no place of their own was found for them), so every board's were built with the first
+   *  screen, and after a scene was let go and laid again (rewind) none came back, nor the board's own walls. */
+  const yEnd = (q: object): number => {
+    if (pieceY.has(q)) return yOf(q);
+    const o2 = q as { r?: { y: number; h?: number } | number; y1?: number; y1b?: number; poly?: Pt[]; pts?: Pt[] };
+    if (typeof o2.r === 'object') return o2.r.y + (o2.r.h ?? 0);
+    if (typeof o2.y1 === 'number') return Math.max(o2.y1, o2.y1b ?? o2.y1);
+    if (o2.poly?.length) { let m = -Infinity; for (const p of o2.poly) if (p.y > m) m = p.y; return m; }
+    if (o2.pts?.length) { let m = -Infinity; for (const p of o2.pts) if (p.y > m) m = p.y; return m; }
+    return yOf(q);
+  };
   const yMax = (q: Board['cables'][number]) => Math.max(q.a.y, q.b.y, ...(q.via ?? []).map((v) => v.y));
-  const queue = (list: Board['solids'], cables: Board['cables'], from = 0, then?: () => void) => {
+  const spanOfC = (c: Board['cables'][number]): [number, number] => [Math.min(c.a.y, c.b.y, ...(c.via ?? []).map((v) => v.y)), yMax(c)];
+  /** A list of parts with the long ones in their pieces (a part already a piece stays as it is). */
+  const pieces = (list: Board['solids']): Board['solids'] => {
     // (the spine down a board is a long part: its bars, then its insulators three at a time, each a step of its own)
-    const split = list.flatMap((q): Board['solids'] => {
+    return list.flatMap((q): Board['solids'] => {
       // (the water, measured the heaviest steps after the spine, 2026-11-29: a radiator 88 ms at a phone's pace, the rack's
       // pipes 39: each in pieces now, the pipes first, their brackets three at a time, the sight glasses and their
       // bubbles last; a radiator's core, its fins a quarter at a time, each fan, its ports)
       if (q.k === 'rackwater' && !q.only) {
         const out: Board['solids'] = [{ ...q, only: 'pipes' }];
-        for (let i = 0; i < q.brackets.length; i += 3) out.push({ ...q, only: 'brackets', brackets: q.brackets.slice(i, i + 3) });
-        if (q.glass > 0) out.push({ ...q, only: 'glass' });
+        for (let i = 0; i < q.brackets.length; i += 3) { const pc = { ...q, only: 'brackets' as const, brackets: q.brackets.slice(i, i + 3) }; pieceY.set(pc, q.brackets[i]); out.push(pc); }
+        if (q.glass > 0) { const pc = { ...q, only: 'glass' as const }; pieceY.set(pc, q.glass); out.push(pc); }
         return out;
       }
       if (q.k === 'rad' && !q.only) {
@@ -457,18 +585,32 @@ export function openVerso(host: VersoHost): Verso {
         out.push({ ...q, only: 'ports' });
         return out;
       }
-      if (q.k !== 'busbar' || q.posts.length <= 3) return [q];
+      if (q.k !== 'busbar' || q.only || q.posts.length <= 3) return [q];
       const out: Board['solids'] = [{ ...q, only: 'bars' }];
-      for (let i = 0; i < q.posts.length; i += 3) out.push({ ...q, only: 'posts', posts: q.posts.slice(i, i + 3) });
+      for (let i = 0; i < q.posts.length; i += 3) { const pc = { ...q, only: 'posts' as const, posts: q.posts.slice(i, i + 3) }; pieceY.set(pc, q.posts[i]); out.push(pc); }
       return out;
     });
+  };
+  const queue = (list: Board['solids'], cables: Board['cables'], from = 0, then?: () => void) => {
+    const split = pieces(list);
     // (from where the panel opened: what stands under it first, in order, then what stands over it, nearest first)
     const ss = split.sort((a, b) => yOf(a) - yOf(b)), cs = [...cables].sort((a, b) => Math.abs(yMax(a) - from) - Math.abs(yMax(b) - from));
     for (const run of [ss.filter((q) => yOf(q) >= from), ss.filter((q) => yOf(q) < from).reverse()]) {
-      for (let i = 0; i < run.length;) { const y0 = yOf(run[i]), part: Board['solids'] = []; while (i < run.length && Math.abs(yOf(run[i]) - y0) < 300) part.push(run[i++]); jobs.push({ s: part, c: [], seal: true, y: y0 }); }
+      for (let i = 0; i < run.length;) {
+        // (a part that runs down the panel for more than a window's worth is a step of its own, with the stretch it runs
+        // over; the rest go some 300 px of the panel at a time, each lot with the stretch its parts cover)
+        const y0 = yOf(run[i]);
+        if (yEnd(run[i]) - y0 > 600) { jobs.push({ s: [run[i]], c: [], seal: true, y: y0, y1: yEnd(run[i]) }); i++; continue; }
+        const part: Board['solids'] = [];
+        let ya = y0, yb = y0;
+        while (i < run.length && Math.abs(yOf(run[i]) - y0) < 300 && yEnd(run[i]) - yOf(run[i]) <= 600) { const yy = yOf(run[i]); ya = Math.min(ya, yy); yb = Math.max(yb, yEnd(run[i])); part.push(run[i++]); }
+        if (part.length) jobs.push({ s: part, c: [], seal: true, y: ya, y1: yb });
+      }
     }
-    // (a cable once everything it may rest on stands)
-    for (let i = 0; i < cs.length;) { const part = cs.slice(i, i + 12); i += 12; jobs.push({ s: [], c: part, seal: true }); }
+    // (a cable once everything it may rest on stands; on a phone, sorted by where it runs and in smaller lots, each
+    // with the stretch it runs over, so that a lot is laid when its own stretch comes within reach)
+    if (nat) cs.sort((a, b) => spanOfC(a)[0] - spanOfC(b)[0]);
+    for (let i = 0; i < cs.length;) { const n = nat ? 6 : 12, part = cs.slice(i, i + n); i += n; const j: Job = { s: [], c: part, seal: true }; if (nat) { j.y = Math.min(...part.map((c) => spanOfC(c)[0])); j.y1 = Math.max(...part.map((c) => spanOfC(c)[1])); } jobs.push(j); }
     if (then) jobs.push({ s: [], c: [], seal: false, then });
     schedule();
   };
@@ -570,16 +712,19 @@ export function openVerso(host: VersoHost): Verso {
         // the site's picture fails over the back (pace 'hot'), and \`ready\` settles when they stand; then the two
         // screens after them (\`more\`), then the rest in the moments the frames spare. Before, the first screens were
         // built in one go, and the window was held some 400 ms while they were.
-        solids = m.laySolids({ canvas: solidCanvas, scroller, solids: [], cables: [] });
+        solids = m.laySolids({ canvas: solidCanvas, scroller, solids: [], cables: [], pad: nat ? 0.5 : 0 });
         tick('scene made');
         if (solids) {
           const Sx = solids, mine = () => !left && solids === Sx && B === Bn;
           const end1 = s0 + cut0 + reach, end2 = end1 + 2 * scroller.clientHeight;
           const next = (q: Board['solids'][number]) => !first(q) && yOf(q) >= end1 && yOf(q) < end2;
           const nextC = (q: Board['cables'][number]) => !firstC(q) && Math.min(q.a.y, q.b.y, ...(q.via ?? []).map((v) => v.y)) >= s0 - reach && yMax(q) < end2 - reach;
-          queue(B.solids.filter(first), B.cables.filter(firstC), s0, () => { tick('first screens built'); if (mine()) stood(true); });
-          queue(B.solids.filter(next), B.cables.filter(nextC), s0, () => { tick('two more screens built'); moreStood(); });
-          queue(B.solids.filter((q) => !first(q) && !next(q)), B.cables.filter((q) => !firstC(q) && !nextC(q)), s0);
+          const all = pieces(B.solids);
+          solidMod = m;
+          noteOpen(!left && !document.hidden); // (a scene stands: the tab notes that the back is open, flatHere)
+          queue(all.filter(first), B.cables.filter(firstC), s0, () => { tick('first screens built'); if (mine()) stood(true); });
+          queue(all.filter(next), B.cables.filter(nextC), s0, () => { tick('two more screens built'); moreStood(); });
+          queue(all.filter((q) => !first(q) && !next(q)), B.cables.filter((q) => !firstC(q) && !nextC(q)), s0);
           orderedAt = s0;
         }
         // for the probe in development: how true the cables lie
@@ -608,7 +753,7 @@ export function openVerso(host: VersoHost): Verso {
   draw();
   // for the probes in development: how many parts in the window do not stand yet (tools/probes/vlag.mjs)
   if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __vsLag?: () => number }).__vsLag = () => { const t = scroller.scrollTop, b = t + scroller.clientHeight; let n = 0; for (const j of jobs) for (const q of j.s) { const yy = yOf(q); if (yy >= t - 60 && yy <= b) n++; } return n; };
-  if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __vsLeft?: () => number }).__vsLeft = () => jobs.reduce((n, j) => n + j.s.length + j.c.length, 0);
+  if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __vsLeft?: () => number }).__vsLeft = () => (nat ? nearLeft() : jobs.reduce((n, j) => n + j.s.length + j.c.length, 0)); // (a phone builds only what is within reach: what is left there)
   // (for the probes: the cables not yet laid that the window shows, all and the water's own: glass, hose, pipe)
   if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) Object.assign(window, { __vsLagC: (wet = false) => { const t = scroller.scrollTop, b = t + scroller.clientHeight; let n = 0; for (const j of jobs) for (const c of j.c) { if (wet && c.kind !== 'glass' && c.kind !== 'hose' && c.kind !== 'pipe') continue; if (Math.min(c.a.y, c.b.y) <= b && Math.max(c.a.y, c.b.y) >= t - 60) n++; } return n; } });
   // for the probes in development: a control worked by its id, drawn in parts or not (and what the boards leave down)
@@ -620,7 +765,7 @@ export function openVerso(host: VersoHost): Verso {
   const grow = () => {
     // (six windows ahead: a board is built in the moments the frames spare, so it has to start well before the reader
     // comes to it; laid in the worker, it is waited for, unless the reader is nearly at the foot)
-    if (expBusy || expN >= 999 || scrollAt + viewH * 6 < B.H) return;
+    if (expBusy || expN >= 999 || scrollAt + viewH * (nat ? 12 : 6) < B.H) return;
     const pre = ahead.get(expN);
     if (pre === undefined && worker && scrollAt + viewH * 2 < B.H) return;
     expBusy = true;
@@ -821,8 +966,10 @@ export function openVerso(host: VersoHost): Verso {
     idle(() => {
       if (runner || expN >= 999 || left) return;
       if (!ahead.has(expN) && worker) { window.setTimeout(layAll, 300); return; }
+      // (a finger on the glass: a board is a long step, laid once it has lifted)
+      if (nat && fingerOn) { window.setTimeout(layAll, 160); return; }
       if (!layNext()) expN = 999;
-      layAll();
+      if (nat) window.setTimeout(layAll, 120); else layAll();
     });
   };
   let footRanked = false;
@@ -836,6 +983,7 @@ export function openVerso(host: VersoHost): Verso {
   // perspective the parts are drawn in, about the window's middle)
   const stage = el.querySelector<HTMLElement>('.vs-stage')!;
   const place = () => {
+    if (nat) return; // (the panel is the scroller's content: it stands where the scroller is)
     const turned = orbit.phi !== 0 || orbit.near !== 0;
     const t = \`translate3d(0, \${-n1(y)}px, 0)\${turned ? \` translateZ(\${n1(orbit.near)}px) rotateY(\${(-orbit.phi).toFixed(5)}rad)\` : ''}\`;
     if (t !== shownT) { shownT = t; world.style.transform = t; world.style.transformOrigin = turned ? \`\${n1(scroller.clientWidth / 2)}px \${n1(y + viewH / 2)}px\` : ''; }
@@ -962,8 +1110,8 @@ export function openVerso(host: VersoHost): Verso {
     if (c?.kind === 'paper') return penHeld ? 'WRITE WITH A FINGER' : 'TWO FINGERS TO TAKE A SHEET';
     if (c?.kind === 'sticker') return c.act === 'take' ? 'TWO FINGERS TO PICK UP' : 'TWO FINGERS TO PEEL';
     if (c && TURNS.has(c.kind)) return c.act === 'scroll' ? 'HOLD TO TURN' : 'HOLD TO TURN · TAP TO STEP';
-    if (c) { const v = verb(c, null); return v ? \`TAP TO \${v}\` : 'TAP'; }
-    if (p) return p.act || p.id === 'sw0' || p.id.startsWith('fan') ? 'TAP TO PRESS' : '';
+    if (c) { if (awayOf(c, null)[0]) return 'TAP TWICE TO GO'; const v = verb(c, null); return v ? \`TAP TO \${v}\` : 'TAP'; }
+    if (p) return p.act || p.id === 'sw0' ? 'TAP TWICE TO OPEN' : p.id.startsWith('fan') ? 'TAP TO PRESS' : '';
     return '';
   };
   const pose = (): Pose => {
@@ -981,7 +1129,7 @@ export function openVerso(host: VersoHost): Verso {
     const what = overCtl ? overCtl.label : overPart ? \`\${overPart.ref} \${overPart.name} · \${overPart.note}\` : '';
     if (el.hasAttribute('data-touch')) {
       // a finger: what it is on and what a finger does to it, in a strip over the finger (never under it)
-      const recent = performance.now() - saidAt < 1600 ? said : '', v = touchVerb(overCtl, overPart);
+      const recent = performance.now() - saidAt < (armed && performance.now() - armed.at < ARM_MS ? ARM_MS : 1600) ? said : '', v = touchVerb(overCtl, overPart);
       const dot = Math.min(2, devicePixelRatio || 1) >= 2 ? 1.5 : 2, room = Math.floor((innerWidth - 16) / (6 * dot)) - 1;
       const name = overCtl ? overCtl.label.split(' · ').filter((s) => !/^(peel|pinch|pick|take|move|fold|tear)\\b/i.test(s)).join(' · ') : overPart ? \`\${overPart.ref} \${overPart.name}\` : '';
       label([name, recent || v].filter(Boolean).join(' · ').toUpperCase(), room);
@@ -1132,7 +1280,26 @@ export function openVerso(host: VersoHost): Verso {
   //    de tirar, tinha que ser um simples toque do dedo"; until then only two fingers did, which still do); the pencil, picked up, writes
   //    under one finger on the paper. What a finger is on lights while it is down, and the probe's strip names it over
   //    the finger, with what a finger does to it. Pinching elsewhere zooms the page, as anywhere else on a phone.
-  const HOLD_MS = 380, SLOP = 10, TAKE_MS = 110, TAKE_SLOP = 6;
+  //    And a tap never takes the reader away at once (Braz, 2026-11-29: "se eu scrollar e tal, ele do nada volta pra
+  //    tela"): the first tap on what would leave the back (a case's chip, the processor, the memory, a link, the main
+  //    switch, RECTO) or send the panel elsewhere (TOP, a row of an index, an address switch) names it and says so;
+  //    a second tap on the same thing, within three seconds, does it. One tap, meant to stop the board or to see what
+  //    a part is, had turned the site back over or thrown the panel to another board.
+  const HOLD_MS = 380, SLOP = 10, TAKE_MS = 110, TAKE_SLOP = 6, ARM_MS = 3000;
+  let armed: { key: string; at: number } | null = null;
+  /** What a tap on this would take the reader away for ('' where it stays): out of the back, or elsewhere on it. */
+  const awayOf = (c: Ctl | null, p: Part | null): [string, string] => {
+    if (c) {
+      const a = c.act ?? '';
+      if (a === 'recto') return [\`c:\${c.id}\`, 'Tap again to go back to the site'];
+      if (a === 'work' || a.startsWith('href:')) return [\`c:\${c.id}\`, 'Tap again to open'];
+      if (a.startsWith('go:')) { const q = B.parts.find((x) => x.id === a.slice(3)); return q && (q.id === 'sw0' || q.act) ? [\`c:\${c.id}\`, 'Tap again to open'] : ['', '']; }
+      if (a === 'top' || a.startsWith('ch:') || a.startsWith('part:') || a === 'addr') return [\`c:\${c.id}\`, 'Tap again to go there'];
+      return ['', ''];
+    }
+    if (p?.id === 'sw0') return [\`p:\${p.id}\`, 'Tap again to go back to the site'];
+    return p?.act ? [\`p:\${p.id}\`, 'Tap again to open'] : ['', ''];
+  };
   type Mode = 'wait' | 'scroll' | 'turn' | 'write' | 'peel' | 'take';
   let finger: { id: number; x0: number; y0: number; x: number; y: number; t0: number; mode: Mode; timer: number; arm: number; on: { id: string; sheet: boolean } | null } | null = null;
   let pinch: { id: string; dx: number; dy: number } | null = null, quietT = 0, flung = 0;
@@ -1178,6 +1345,7 @@ export function openVerso(host: VersoHost): Verso {
     buzz(); tell(c.act === 'take' ? 'Pick it up' : 'Peel');
   };
   const onTouchStart = (e: TouchEvent) => {
+    if (!fingerOn) fingerAt = performance.now();
     fingerOn = true;
     if ((e.target as Element).closest?.('button, a, .vs-sr')) return; // the carriage, Back and the index keep their own
     if (e.touches.length >= 2) {
@@ -1320,7 +1488,12 @@ export function openVerso(host: VersoHost): Verso {
         solids.peel(id, 'grab', q.x, q.y);
         window.setTimeout(() => solids?.peel(id.split(':')[0], 'drop', 0, 0), 160);
         tell(sk?.act === 'take' ? 'Touch and drag to pick it up' : 'Touch and drag to peel');
-      } else { down = true; release(ev); }
+      } else {
+        const [key, how] = awayOf(c, c ? null : partAt(ev.target)), now = performance.now();
+        if (key && !(armed && armed.key === key && now - armed.at < ARM_MS)) { armed = { key, at: now }; tell(how); buzz(); quiet(ARM_MS); return; }
+        armed = null;
+        down = true; release(ev);
+      }
       quiet(1800);
       return;
     }
@@ -1363,7 +1536,14 @@ export function openVerso(host: VersoHost): Verso {
   el.addEventListener('keyup', (e: KeyboardEvent) => solids?.key(e.code, false));
   srNav.addEventListener('click', onSr);
   // where the scroller stands, read once as it moves (reading it in the frame would make the page lay itself out again)
-  const onScroll = () => { scrollAt = scroller.scrollTop; if (reduced || document.hidden) { y = scrollAt; place(); } };
+  const onScroll = () => {
+    const st = scroller.scrollTop;
+    if (Math.abs(st - scrollAt) > 2) goingUp = st < scrollAt;
+    // (a phone: how fast the panel runs, for where it will come to rest: reachOf)
+    if (nat) { const now = performance.now(), dt = now - velAt; if (dt > 4) { vel = dt < 200 ? vel + ((((st - velY) / dt) * 1000) - vel) * 0.5 : 0; velAt = now; velY = st; } }
+    scrollAt = st;
+    if (reduced || document.hidden) { y = scrollAt; place(); }
+  };
   scroller.addEventListener('scroll', onScroll, { passive: true });
   let resizeT = 0, lastW = scroller.clientWidth;
   const onResize = () => {
@@ -1384,7 +1564,7 @@ export function openVerso(host: VersoHost): Verso {
   addEventListener('resize', onResize);
 
   // ── time: the panel's place, the clock, the matrix, the scope, the fans, the source, the map, the machine
-  let raf = 0, t0 = performance.now(), lastSec = -1, waveT = 0, rpmAt = 0, lcdTick = true, ledKey = -1, ledMsg: number[] | null = null;
+  let raf = 0, t0 = performance.now(), lastSec = -1, waveT = 0, rpmAt = 0, lcdTick = true, ledKey = -1, ledMsg: number[] | null = null, allAsked = false, idleAt = 0;
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - t0) / 1000); t0 = now;
@@ -1392,11 +1572,12 @@ export function openVerso(host: VersoHost): Verso {
     const target = scrollAt, VH = viewH;
     // (under a finger the board keeps to the finger: three quarters of the way each frame, where a desk's wheel is
     // followed softly. It was 34 until 2026-11-28, a frame and a half behind the finger: "super travado")
-    y += (target - y) * (1 - Math.exp(-dt * (coarse ? 80 : 11)));
-    if (Math.abs(target - y) < 0.2) y = target;
+    if (nat) y = target;
+    else { y += (target - y) * (1 - Math.exp(-dt * (coarse ? 80 : 11))); if (Math.abs(target - y) < 0.2) y = target; }
     place();
-    // (while it runs, a sheet shown or put away a frame at a time: a board's drawing shown is a frame's work)
-    for (let n = 0, i = 0; i < sheets.length; i++) { const sh = sheets[i], on = sh.y1 > y - VH && sh.y0 < y + VH * 2; if (on !== sh.on) { if (runner && on && n++) continue; sh.on = on; sh.el.style.display = on ? '' : 'none'; } }
+    // (while it runs, a sheet shown or put away a frame at a time: a board's drawing shown is a frame's work; on a
+    // phone every sheet stays: one shown again was a frame of 33 to 81 ms in Safari, nineteen times a run)
+    if (!nat) for (let n = 0, i = 0; i < sheets.length; i++) { const sh = sheets[i], on = sh.y1 > y - VH && sh.y0 < y + VH * 2; if (on !== sh.on) { if (runner && on && n++) continue; sh.on = on; sh.el.style.display = on ? '' : 'none'; } }
     if (!runner) reorder(target, VH); // (while it runs, what it lands on is built first: rankFor)
     speed += (Math.min(Math.abs(y - lastY) / Math.max(dt, 1 / 120), 6000) - speed) * 0.08; lastY = y;
     const inView = (y0: number, y1: number) => y1 > y - 40 && y0 < y + VH + 40;
@@ -1486,17 +1667,23 @@ export function openVerso(host: VersoHost): Verso {
     const ch = B.chapters.find((c) => y + VH / 2 >= c.y && y + VH / 2 < c.y + c.h)?.id ?? 'boot';
     machine.frame({ now, dt, y, VH, H: B.H, speed, chapter: ch, typed }, rpm);
     grow();
+    // (a phone: every board past the chapters laid in the first seconds the back is shown, one at a time between
+    // touches, so that none is laid as the reader comes to it and the panel's length is its whole length early)
+    if (nat && !allAsked && pace === 'idle') { if (!idleAt) idleAt = now; else if (now - idleAt > 900) { allAsked = true; layAll(); } }
     // (the run key's arrow: up once the reader is at the foot by any way, down again a few screens up)
     if (!runner) { const fo = footOf(), atFoot = expN >= 999 && scrollAt > fo - VH * 1.5; if (atFoot !== runUp && (atFoot || scrollAt < fo - VH * 3)) { runUp = atFoot; syncRunKey(); } }
     // the hand leaves the cables alone while the panel runs under it (it only lifts them when the panel is still)
     solids?.frame(dt, y, rpm, speed > 140 ? null : pointer, B.H);
   };
   const runOrStill = () => {
+    noteOpen(!left && !document.hidden && !!solids);
     cancelAnimationFrame(raf);
     if (!reduced && !document.hidden) { t0 = performance.now(); raf = requestAnimationFrame(frame); }
     else { y = scroller.scrollTop; place(); frame(performance.now()); cancelAnimationFrame(raf); }
   };
   document.addEventListener('visibilitychange', runOrStill);
+  const onHide = () => noteOpen(false);
+  addEventListener('pagehide', onHide);
   scrollAt = scroller.scrollTop; viewH = scroller.clientHeight;
   runOrStill();
 
@@ -1511,6 +1698,8 @@ export function openVerso(host: VersoHost): Verso {
   const leave = () => {
     if (left) return;
     left = true;
+    noteOpen(false);
+    removeEventListener('pagehide', onHide);
     cancelAnimationFrame(raf);
     removeEventListener('resize', onResize);
     document.removeEventListener('visibilitychange', runOrStill);
@@ -1519,6 +1708,7 @@ export function openVerso(host: VersoHost): Verso {
   const api: Verso = {
     leave,
     turn: (phi, near) => {
+      if (nat) return; // (the camera goes round the sheet on a desk only)
       orbit.phi = phi; orbit.near = near;
       const turned = phi !== 0 || near !== 0;
       stage.style.perspective = turned ? \`\${solids?.distance ?? 3000}px\` : '';

@@ -1405,11 +1405,25 @@ function layoutContact(): void {
   // sheet of paper with Brazil's lines on it (flag.ts, fetched with three.js the first time About is laid out with room
   // for it), its left edge on the sentence's, as wide as nine tenths of the sentence's columns, held about midway between
   // the sentence's middle and the portrait's foot, under the words. Its canvas runs half as high again as the flag, for
-  // its waves and its turn. Not on a phone, nor where the portrait and the sentence stand one under the other.
+  // its waves and its turn.
+  // On a phone, and where the portrait and the sentence stand one under the other (Braz, 2026-11-29: "a bandeira não
+  // está aparecendo no meu iPhone também"): under the sentence, between it and the rest, its left edge on the text's,
+  // nine tenths of the text's width; its canvas runs out to the window's two edges and up into the sentence's last
+  // lines, and what comes after starts under it.
+  let flagRoom = 0;
   {
     const fl = $('.ct-flag', contactGrid);
     const fit = !compact && !under;
-    fl.hidden = !fit;
+    fl.hidden = false;
+    if (!fit) {
+      const mg = Math.max(0, Math.round(contactGrid.getBoundingClientRect().left - contactGrid.closest<HTMLElement>('.pan')!.getBoundingClientRect().left));
+      const sw = cols * cu - g, fw = Math.min(sw * 0.9, 560), fh = fw / 1.43, top = y + sh * 0.5, tall = sh * 0.5 + fh * 1.42;
+      at(fl, top, tall, 1, cols);
+      Object.assign(fl.style, { marginLeft: \`\${-mg}px\`, width: \`calc(100% + \${2 * mg}px)\`, justifySelf: 'start' });
+      flagRoom = fh * 1.2;
+      const frame = { x: mg, cy: sh * 0.5 + fh * 0.66, w: fw };
+      void import('./flag').then((m) => { if (!fl.hidden) m.flagIn(fl, frame); }, () => { fl.hidden = true; });
+    }
     if (fit) {
       // The canvas is its room to float, much larger than the flag (2026-11-29: "não quero que a bandeira dê o crop no
       // lado esquerdo, a área útil dela deve ser bem maior"): from the column between the portrait and the sentence to
@@ -1420,14 +1434,14 @@ function layoutContact(): void {
       const sw = (cols - c0 + 1) * cu - g, fw = Math.min(sw * 0.9, ((limit - (y + sh * 0.3)) / 1.35) * 1.43), fh = fw / 1.43;
       const mid = Math.min((y + sh * 0.55 + ru + ph + capH) / 2, limit - fh * 0.68);
       at(fl, top, tall, c0 - 1, cols);
-      fl.style.width = ''; fl.style.justifySelf = '';
+      Object.assign(fl.style, { marginLeft: '', width: '', justifySelf: '' });
       const frame = { x: cu, cy: mid - top, w: fw };
       void import('./flag').then((m) => { if (!fl.hidden) m.flagIn(fl, frame); }, () => { fl.hidden = true; });
     }
   }
   // his story, a part to a place: its name and years in the margin, his words on the body, on a measure that reads
   // (six columns of the twelve), each part under the last
-  y = compact || under ? y + sh + 3 * lh : Math.max(ru + ph + capH, y + sh) + 3 * lh;
+  y = compact || under ? y + sh + flagRoom + 3 * lh : Math.max(ru + ph + capH, y + sh) + 3 * lh;
   const t0 = compact ? 1 : 6, t1 = compact ? cols : 11;
   const setParts = (sel: string) => {
     for (const part of $$<HTMLElement>(sel, contactGrid)) {
