@@ -20,6 +20,8 @@ import { bankIntent, bankFollow, bankControl, bankSay, bankAnother, bankRefs, ba
 import { chat, away, subjectOf, langOf, type Kit, type Lang } from './asktalk';
 import { BOOKS } from './asklines';
 import { introOf, calc, AGENT, SAME, SKY, oneOf, type Who } from './askagent';
+import { think, finish, type World, type Mind, type Thought } from './askmind';
+import { PT_EN } from './asklex';
 
 export type Persona = 'recruiter' | 'director' | 'visitor';
 /** What a row (or the answer itself) does. */
@@ -43,10 +45,11 @@ export interface Row { t: string; d?: string; act: Act }
 /** \`joke\`: an aside, off the subject. \`meta\`: said of the answer before it ("say that again", "are you sure?"), which
     stays the answer in hand. */
 export interface Reply { say: string; rows?: Row[]; go?: Act; joke?: boolean; meta?: boolean; persona?: Persona; /** the line's earlier answers are taken away */ clear?: boolean;
-  /** what it really looked through for this answer, said in one short line (askagent: "how did you find that?") */ trail?: string }
+  /** what it really looked through for this answer, said in one short line (askagent: "how did you find that?") */ trail?: string;
+  /** asked in Portuguese and framed in it already (askpt.ts, askmind.ts): the site's English stands in it as quotation */ framed?: boolean }
 /** What an answer was found with: the names its question gave (or the conversation lent), where it looked, how many of
     the site's sentences it weighed, whether the words were its own lines or his, and how long it took. */
-export interface Trail { found: string[]; ctx?: string; looked: string[]; read: number; own?: 'talk' | 'his'; ms: number; worked?: boolean; /** who said they are asking, kept */ noted?: string; /** an aside that quotes him: where the quote stands */ quoted?: string }
+export interface Trail { found: string[]; ctx?: string; looked: string[]; read: number; own?: 'talk' | 'his'; ms: number; worked?: boolean; /** who said they are asking, kept */ noted?: string; /** an aside that quotes him: where the quote stands */ quoted?: string; /** what it did besides looking (askmind.ts): counted, compared, answered in turn */ did?: string }
 /** What the conversation is about now: the last thing named, so "when?", "who else?" and "open it" land on it. */
 export type Focus =
   | { k: 'case'; id: CaseId }
@@ -73,6 +76,7 @@ export interface AskState {
   /** (askagent.ts) who said they are asking; what the last answer was found with; what it has said (not to say it
       twice word for word); the language the next answer is asked in; its own lines' last picks */
   who?: Who; trail?: Trail; said?: string[]; langNext?: Lang; picks?: Record<string, number>;
+  /** (askmind.ts) the conversation as it went: the things spoken of in turn, the last question and its shape */ mind?: Mind;
 }
 
 // ── Words ─────────────────────────────────────────────────────────────────────
@@ -199,17 +203,17 @@ const spanAt = (p: Place) => Math.max(1, (p.now ? NOW : p.to) - p.from);
 
 /** Kinds of work, every word they are asked for by, and the words of the site that show them. */
 const KINDS: Array<{ k: string; label: string; pt: string; ask: string[]; finds: string[]; scope: string[]; not?: string[] }> = [
-  { k: 'brand', label: 'Identity and brand', pt: 'identidade e marca', ask: ['brand', 'branding', 'identity', 'identidade', 'logo', 'logotipo', 'logomarca', 'marca', 'mark', 'wordmark', 'rebrand', 'visual identity', 'identidade visual'], finds: ['brand', 'identity', 'wordmark', 'mark', 'logo', 'naming', 'system'], scope: ['identity', 'brand'] },
-  { k: 'type', label: 'Type', pt: 'tipografia', ask: ['type', 'typography', 'typeface', 'font', 'fonte', 'tipografia', 'lettering', 'letter', 'letra', 'kerning', 'typefaces'], finds: ['type', 'typeface', 'alphabet', 'letter', 'move', 'pxl', 'hierarchy', 'cut into'], scope: ['type', 'typeface', 'generative type'], not: ['type of', 'kind of', 'tipo de'] },
-  { k: 'motion', label: 'Motion and film', pt: 'motion e filme', ask: ['motion', 'animation', 'animated', 'animacao', 'film', 'filme', 'video', 'movie', 'movimento', 'motion design'], finds: ['film', 'motion', 'light', 'launch', 'summit', 'portraits'], scope: ['film', 'motion', 'light'] },
-  { k: '3d', label: '3D and renders', pt: '3D e renders', ask: ['3d', 'render', 'cgi', 'cad', 'model', 'modeling', 'modelling', 'modelagem', 'cinema 4d', 'c4d', 'redshift', 'blender', 'objects', 'objetos', 'renders'], finds: ['model', 'render', 'surface', 'cad', 'objects', 'material', 'mesh', 'geometry', 'study'], scope: ['model', 'surface', '3d', 'cad', 'product cad'] },
-  { k: 'product', label: 'Product and UX', pt: 'produto e UX', ask: ['product', 'produto', 'ui', 'ux', 'interface', 'app', 'apps', 'aplicativo', 'mobile', 'ios', 'web', 'usability', 'flow', 'fluxo', 'product design', 'ux design', 'ui design'], finds: ['product', 'interface', 'ux', 'app', 'flow', 'screen', 'prototype'], scope: ['product', 'interface', 'ux', 'apps', 'app'] },
-  { k: 'system', label: 'Design systems', pt: 'design systems', ask: ['design system', 'sistema', 'tokens', 'components', 'componentes', 'guidelines', 'library', 'design systems'], finds: ['system', 'tokens', 'grid', 'layout', 'colour', 'surfaces'], scope: ['system'] },
-  { k: 'ai', label: 'AI', pt: 'IA', ask: ['ai', 'ia', 'agent', 'agents', 'agentic', 'llm', 'gpt', 'artificial intelligence', 'inteligencia artificial', 'assistant', 'machine learning', 'generative ai'], finds: ['ai', 'agent', 'copilot', 'assistant', 'kuroko', 'monetization'], scope: ['ai agent', 'ai assistant', 'ai'] },
+  { k: 'brand', label: 'Identity and brand', pt: 'identidade e marca', ask: ['brand', 'branding', 'identity', 'identidade', 'logo', 'logotipo', 'logomarca', 'marca', 'mark', 'wordmark', 'rebrand', 'visual identity', 'identidade visual', 'brand identity', 'brand design', 'logotype', 'identities', 'id visual', 'design de marca', 'identidades'], finds: ['brand', 'identity', 'wordmark', 'mark', 'logo', 'naming', 'system'], scope: ['identity', 'brand'] },
+  { k: 'type', label: 'Type', pt: 'tipografia', ask: ['type', 'typography', 'typeface', 'font', 'fonte', 'tipografia', 'lettering', 'letter', 'letra', 'kerning', 'typefaces', 'type design', 'typographic', 'tipografico', 'tipografica', 'tipos', 'design de tipos'], finds: ['type', 'typeface', 'alphabet', 'letter', 'move', 'pxl', 'hierarchy', 'cut into'], scope: ['type', 'typeface', 'generative type'], not: ['type of', 'kind of', 'tipo de'] },
+  { k: 'motion', label: 'Motion and film', pt: 'motion e filme', ask: ['motion', 'animation', 'animated', 'animacao', 'film', 'filme', 'video', 'movie', 'movimento', 'motion design', 'motion graphics', 'mograph', 'animacoes', 'animate', 'animates', 'anima', 'animado'], finds: ['film', 'motion', 'light', 'launch', 'summit', 'portraits'], scope: ['film', 'motion', 'light'] },
+  { k: '3d', label: '3D and renders', pt: '3D e renders', ask: ['3d', 'render', 'cgi', 'cad', 'model', 'modeling', 'modelling', 'modelagem', 'cinema 4d', 'c4d', 'redshift', 'blender', 'objects', 'objetos', 'renders', 'rendering', 'three dimensional', 'tridimensional', '3d modeling', 'modelagem 3d', 'renderizacao'], finds: ['model', 'render', 'surface', 'cad', 'objects', 'material', 'mesh', 'geometry', 'study'], scope: ['model', 'surface', '3d', 'cad', 'product cad'] },
+  { k: 'product', label: 'Product and UX', pt: 'produto e UX', ask: ['product', 'produto', 'ui', 'ux', 'interface', 'app', 'apps', 'aplicativo', 'mobile', 'ios', 'web', 'usability', 'flow', 'fluxo', 'product design', 'ux design', 'ui design', 'prototype', 'prototyping', 'prototypes', 'prototipo', 'prototipar', 'interaction design', 'design de interacao', 'design de produto', 'usabilidade', 'digital products', 'produtos digitais'], finds: ['product', 'interface', 'ux', 'app', 'flow', 'screen', 'prototype'], scope: ['product', 'interface', 'ux', 'apps', 'app'] },
+  { k: 'system', label: 'Design systems', pt: 'design systems', ask: ['design system', 'systems', 'sistemas', 'sistema', 'tokens', 'components', 'componentes', 'guidelines', 'library', 'design systems', 'design tokens', 'component library', 'style guide', 'styleguide', 'guia de estilo', 'sistemas de design', 'sistema de design'], finds: ['system', 'tokens', 'grid', 'layout', 'colour', 'surfaces'], scope: ['system'] },
+  { k: 'ai', label: 'AI', pt: 'IA', ask: ['ai', 'ia', 'agent', 'agents', 'agentic', 'llm', 'gpt', 'artificial intelligence', 'inteligencia artificial', 'assistant', 'machine learning', 'generative ai', 'agentes', 'llms', 'genai', 'gen ai', 'prompting', 'prompts', 'ia generativa'], finds: ['ai', 'agent', 'copilot', 'assistant', 'kuroko', 'monetization'], scope: ['ai agent', 'ai assistant', 'ai'] },
   { k: 'print', label: 'Print, books and packaging', pt: 'impressos, livros e embalagem', ask: ['physical', 'fisico', 'fisicos', 'fisica', 'tangible', 'print', 'impresso', 'book', 'livro', 'editorial', 'packaging', 'embalagem', 'box', 'caixa', 'card', 'cartao', 'publication', 'poster', 'cartaz'], finds: ['book', 'press', 'print', 'packaging', 'box', 'card', 'poster'], scope: ['print', 'packaging', 'book'] },
   { k: 'campaign', label: 'Campaigns', pt: 'campanhas', ask: ['campaign', 'campanha', 'advertising', 'publicidade', 'ads', 'launch', 'lancamento', 'marketing'], finds: ['campaign', 'launch', 'advertising', 'summit'], scope: ['campaign'] },
   { k: 'illustration', label: 'Illustration', pt: 'ilustração', ask: ['illustration', 'illustrations', 'ilustracao', 'ilustracoes', 'drawing', 'desenho'], finds: ['illustration', 'musea', 'drew'], scope: ['illustration'] },
-  { k: 'code', label: 'Tools he built, in code', pt: 'ferramentas que ele programou', ask: ['code', 'coding', 'codigo', 'programming', 'programar', 'programador', 'programacao', 'codar', 'coda', 'developer', 'frontend', 'front end', 'engineering', 'javascript', 'typescript', 'three.js', 'webgl', 'tools he built', 'ferramentas que ele fez'], finds: ['code', 'instrument', 'generators', 'workshop', 'tool'], scope: ['code'] },
+  { k: 'code', label: 'Tools he built, in code', pt: 'ferramentas que ele programou', ask: ['tools he made', 'ferramentas que ele criou', 'programou', 'coded', 'code', 'coding', 'codigo', 'programming', 'programar', 'programador', 'programacao', 'codar', 'coda', 'developer', 'frontend', 'front end', 'engineering', 'javascript', 'typescript', 'three.js', 'webgl', 'tools he built', 'ferramentas que ele fez'], finds: ['code', 'instrument', 'generators', 'workshop', 'tool'], scope: ['code'] },
   { k: 'research', label: 'Research', pt: 'pesquisa', ask: ['research', 'pesquisa', 'interviews', 'insight', 'insights', 'user research', 'discovery'], finds: ['research', 'heard', 'brief'], scope: ['research'] },
   { k: 'naming', label: 'Naming', pt: 'naming', ask: ['naming', 'names', 'brand name', 'nomes', 'naming a'], finds: ['name', 'naming'], scope: ['naming'] },
   { k: 'generative', label: 'Generative work', pt: 'trabalho generativo', ask: ['generative', 'generativo', 'procedural', 'particles', 'particulas', 'algorithm'], finds: ['generative', 'generators', 'particles', 'seed', 'poster'], scope: ['generative'] },
@@ -272,6 +276,9 @@ const sidf = (t: string) => Math.log(1 + (SN - (SDF.get(t) ?? 0) + 0.5) / ((SDF.
 function vocab(x: string): Array<[string, number]> {
   const s = stem(x);
   if (SDF.has(s)) return [[s, 1]];
+  // (a Portuguese word of the trade, as the site prints it in English: asklex.ts)
+  const en = PT_EN[s] ?? PT_EN[x];
+  if (en && SDF.has(stem(en))) return [[stem(en), 0.9]];
   if (s.length < 5) return [];
   return SVOCAB.filter((v) => near(s, v)).slice(0, 3).map((v): [string, number] => [v, 0.8]);
 }
@@ -338,12 +345,20 @@ function names<T>(q: Q, table: Array<[string, T]>): Array<{ v: T; at: number; le
     the study, not the part called Copilot; a name a place and a case share keeps both. */
 type Hit = { k: 'case' | 'part' | 'study' | 'app' | 'place' | 'live' | 'tool'; v: unknown; at: number; span: number };
 const ORDER_K: Hit['k'][] = ['study', 'part', 'app', 'case', 'place', 'live', 'tool'];
+/** (the names of the last few questions, kept: one turn reads the same words several times over, askmind.ts) */
+const LINKED = new Map<string, Hit[]>();
 function link(q: Q): Hit[] {
+  const was = LINKED.get(q.f);
+  if (was) return was;
   const tables: Array<[Hit['k'], Array<[string, unknown]>]> = [['case', CASE_NAMES], ['part', PART_NAMES], ['study', STUDY_NAMES], ['app', APP_NAMES], ['place', PLACE_NAMES], ['live', LIVE_NAMES], ['tool', TOOL_NAMES]];
   const hits: Array<Hit & { len: number }> = [];
   for (const [k, table] of tables) for (const [alias, v] of table) {
     const xs = words(alias), a = xs.join(' '); if (!a) continue;
-    for (let i = 0; i + xs.length <= q.ws.length; i++) if (xs.every((w, j) => q.ws[i + j] === w || (w.length > 4 && !KNOWN.has(q.ws[i + j]) && near(q.ws[i + j], w)))) hits.push({ k, v, at: i, span: xs.length, len: a.length });
+    for (let i = 0; i + xs.length <= q.ws.length; i++) if (xs.every((w, j) => q.ws[i + j] === w || (w.length > 4 && !KNOWN.has(q.ws[i + j]) && near(q.ws[i + j], w)))) {
+      // ("dos" is also Portuguese for "of the": "qual dos dois", "um dos cases", "dos últimos anos" name no case)
+      if (a === 'dos' && k === 'case' && (DOS_AFTER.has(q.ws[i + 1] ?? '') || DOS_BEFORE.has(q.ws[i - 1] ?? ''))) continue;
+      hits.push({ k, v, at: i, span: xs.length, len: a.length });
+    }
   }
   hits.sort((x, y) => y.len - x.len || ORDER_K.indexOf(x.k) - ORDER_K.indexOf(y.k));
   const kept: Array<Hit & { len: number }> = [];
@@ -355,9 +370,14 @@ function link(q: Q): Hit[] {
     if (kept.some((o) => o.k === h.k && o.v === h.v)) continue;
     kept.push(h);
   }
-  return kept.sort((x, y) => x.at - y.at);
+  const out = kept.sort((x, y) => x.at - y.at);
+  if (LINKED.size > 80) LINKED.clear();
+  LINKED.set(q.f, out);
+  return out;
 }
 
+const DOS_AFTER = new Set(['dois', 'tres', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'doze', 'cases', 'projetos', 'trabalhos', 'anos', 'ultimos', 'outros', 'seus', 'meus', 'nossos', 'estudos', 'artigos', 'creditos', 'apps', 'quais', 'primeiros', 'mais', 'melhores', 'tempos', 'dias', 'filmes', 'textos']);
+const DOS_BEFORE = new Set(['qual', 'quais', 'um', 'uma', 'cada', 'nenhum', 'algum', 'alguns', 'dois', 'tres', 'muitos', 'varios', 'maioria', 'parte', 'resto', 'todos', 'depois', 'antes', 'dentro', 'fora', 'alem', 'metade', 'quantos', 'primeiro', 'ultimo']);
 /** Words that mean something by themselves (a kind of work, a question word): never read as a misspelt name. */
 const KNOWN = new Set<string>();
 
@@ -387,6 +407,8 @@ const ASKS = {
   what: ['what is', 'whats', 'what s', 'what are', 'tell me about', 'explain', 'describe', 'about', 'overview', 'summary', 'summarise', 'summarize', 'o que e', 'me fala', 'fala sobre', 'fala do', 'fala da', 'explica', 'descreve', 'sobre o', 'sobre a', 'resumo', 'resume', 'who is', 'quem e'],
 };
 for (const list of [...Object.values(ASKS), ...KINDS.map((k) => k.ask)]) for (const x of list) for (const w of x.split(' ')) if (w.length > 4) KNOWN.add(w);
+// (words of their own that stand one letter from a name: "gente" is people, not "agente")
+for (const w of ['gente', 'pessoas', 'people', 'kudos', 'others', 'outros']) KNOWN.add(w);
 const DO = ['open', 'show', 'see', 'view', 'go', 'take', 'play', 'run', 'watch', 'start', 'launch', 'bring', 'abre', 'abrir', 'abra', 'mostra', 'mostre', 'mostrar', 'ver', 'veja', 'toca', 'tocar', 'toque', 'roda', 'rodar', 'leva', 'me leva', 'ir', 'vai', 'quero ver', 'navigate'];
 const imperative = (q: Q) => DO.includes(q.ws[0]) || DO.includes(\`\${q.ws[0]} \${q.ws[1]}\`) || /^ (bring up|open up|me leva|me mostra|pode abrir|pode mostrar|can you (open|show|play)|could you (open|show|play)|i want to (see|open|watch)|navigate to) /.test(q.f) || (q.ws[0] === 'let' && q.ws[1] === 'me') || (q.ws[0] === 'please' && DO.includes(q.ws[1])) || /^ (i want to|i d like to|i would like to|quero|can you|could you|pode) (see|ver|open|abrir|play|tocar|show|mostrar|watch)/.test(q.f);
 /** "the second one", "o terceiro", "number 2": a place in the last rows offered. */
@@ -663,7 +685,7 @@ function quote(q: Q, only?: (x: Sent) => boolean, boost: string[] = []): { say: 
 // leaves it out ("how long was he there?", "why did he leave?", "tell me more"), a place's years worked out, and a
 // question that could mean two things asked back. After it: what the answer was found with, in one line (\`trail\`),
 // and an answer already given said again only in short.
-const DE_PT: Record<string, string> = { uber: 'da', microsoft: 'da', now: 'da', nubank: 'do', ebay: 'do', brbauen: 'do', start: 'dos' };
+const DE_PT: Record<string, string> = { uber: 'da', microsoft: 'da', now: 'da', nubank: 'do', ebay: 'do', brbauen: 'da', start: 'da' };
 const dePt = (pl: Place) => \`\${DE_PT[pl.id] ?? 'de'} \${pl.name}\`;
 const NUM_PT = ['nenhum', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze'];
 const countPt = (n: number, one: string, many: string) => \`\${n < NUM_PT.length ? NUM_PT[n] : n} \${n === 1 ? one : many}\`;
@@ -709,6 +731,7 @@ function trailSaid(t: Trail, lang: Lang): string {
   if (t.ctx) bits.push(pt ? \`\${t.ctx}, guardado da conversa\` : \`\${t.ctx}, kept from before\`);
   const from = t.looked.filter((x) => !t.found.includes(x) && x !== t.ctx);
   if (from.length) bits.push(\`\${pt ? 'em' : 'in'} \${from.join(', ')}\`);
+  if (t.did) bits.push(t.did);
   if (t.read) bits.push(pt ? \`\${t.read.toLocaleString('pt-BR')} frases pesadas\` : \`\${t.read.toLocaleString('en-US')} sentences weighed\`);
   if (!bits.length) bits.push(pt ? 'Pelas palavras da pergunta' : 'By the words of the question');
   // (its own words open with a capital; a name keeps its own: eBay)
@@ -731,7 +754,7 @@ function howFound(t: Trail | undefined, q: string, lang: Lang): string {
 }
 /** What comes before the engine: an answer of its own, or the question put back with what the conversation lends. */
 function agentFirst(raw: string, st: AskState): { r?: Reply; raw?: string; ctx?: string; hi?: string; worked?: boolean; raw2?: boolean } {
-  const q = read(raw), L: Lang = (st.lang = st.langNext ?? langOf(raw, q.ws, st.lang)), T = (en: string, pt: string) => (L === 'pt' ? pt : en);
+  const q = read(raw), L: Lang = (st.lang = st.langNext ?? langFor(raw, q, st)), T = (en: string, pt: string) => (L === 'pt' ? pt : en);
   const next = (n = 3) => (L === 'pt' ? SUGGEST_PT : SUGGEST)[st.persona ?? 'none'].slice(0, n).map((x) => ask(x));
   const mine = (r: Reply) => { st.count = (st.count ?? 0) + 1; st.first ??= raw.trim().slice(0, 80); return r; };
   // a sum typed as a sum
@@ -798,6 +821,15 @@ function agentFirst(raw: string, st: AskState): { r?: Reply; raw?: string; ctx?:
   }
   return {};
 }
+/** The language of a question, by its own words: never by a name in it ("DOS" is not "dos"), nor by "AI" ("aí"). */
+function langFor(raw: string, q: Q, st: AskState): Lang {
+  const L = link(q), ws = q.ws.filter((x, i) => x !== 'ai' && !L.some((h) => i >= h.at && i < h.at + h.span));
+  // (words of the trade that only one of the two languages has settle a question the small words leave even)
+  const pt = ws.some((x) => PT_ONLY.has(x)), en = ws.some((x) => EN_ONLY.has(x));
+  return langOf(L.length ? raw.replace(/[A-Za-z]+/g, '') : raw, ws, pt && !en ? 'pt' : en && !pt ? 'en' : st.lang);
+}
+const PT_ONLY = new Set(\`projetos projeto pessoais pessoal trabalhos empresas empresa ultimos ultimo tudo menos exceto antes depois desde novo nova antigo antiga recente recentes feitos feito anos comum diferente deles delas cargo ferramentas marca tipografia produto identidade resumo resuma curto curta lista topicos frase palavra crianca cliente clientes creditos gente sozinho pandemia decada mostra mostre compara lado quantos quantas quais qual onde quando quem\`.split(/\\s+/));
+const EN_ONLY = new Set(\`projects project personal work works companies company last everything except before after since newest oldest recent made years common different their role tools brand typography product identity summary short list bullets sentence word child client clients credits people alone pandemic decade show compare side many which where when who what how\`.split(/\\s+/));
 const CRISIS_RE = /\\b(kill myself|suicid|end my life|want to die|hurt myself|self harm|me matar|quero morrer|tirar minha vida|me machucar)\\b/i;
 
 /** Two questions typed as one ("what is DOS? and who made it", "who is he and where does he work"). */
@@ -812,9 +844,10 @@ function two(raw: string): [string, string] | null {
 /** The answer to one question. */
 /** "Explain DOS like I'm five", "o que é o KUROKO, de forma simples": what it is, which the site already says plainly. */
 const ELI5 = /^\\s*(?:can you |could you |please |pode |por favor )?(?:explain|describe|explica|explique|descreve|descreva)\\s+(.+?)\\s*,?\\s+(?:to me )?(?:like i(?:['’]?m| am) (?:five|5|a child|a kid|a five year old|your grandma|an? \\w+)|like a five year old|eli5|in simple terms|in plain english|in plain words|in simple words|simply|para leigos?|pra leigos?|como se eu tivesse (?:cinco|5) anos|como se eu fosse (?:uma )?crian[cç]a|de forma simples|em palavras simples|de um jeito simples)\\W*$/i;
-export function reply(raw: string, st: AskState): Reply {
-  const t0 = typeof performance !== 'undefined' ? performance.now() : 0, raw0 = raw.trim();
-  SEEN.read = 0;
+type Ag = ReturnType<typeof agentFirst>;
+/** One question as the engine answers it (the agent's own answers first, then two questions typed as one, then the
+    engine). Nothing of the answer is kept here, so a part of a longer question is asked the same way (askmind.ts). */
+function turn(raw: string, st: AskState): { r: Reply; ag: Ag; raw: string } {
   const ag = agentFirst(raw, st);
   if (ag.raw) raw = ag.raw;
   const eli = raw.match(ELI5) ?? raw.match(/^\\s*eli5:?\\s+(.+?)\\W*$/i);
@@ -833,8 +866,22 @@ export function reply(raw: string, st: AskState): Reply {
     } else Object.assign(st, keep);
   }
   r ??= answer(raw, st);
+  return { r, ag, raw };
+}
+export function reply(raw: string, st: AskState): Reply {
+  const t0 = typeof performance !== 'undefined' ? performance.now() : 0, raw0 = raw.trim();
+  SEEN.read = 0;
+  // the mind first (askmind.ts): what the question asks of the conversation, of several things at once, or of the
+  // answer's own shape; then the engine, for what is one plain question
+  const W = world(), th: Thought = think(raw, st, W);
+  let r: Reply, ag: Ag = {};
+  if (th.r) { r = th.r; raw = th.raw; st.count = (st.count ?? 0) + 1; st.first ??= raw0.slice(0, 80); }
+  else { const t = turn(th.raw, st); r = t.r; ag = t.ag; raw = t.raw; }
+  if (th.ctx && !ag.ctx) ag = { ...ag, ctx: th.ctx };
+  if (th.worked) ag = { ...ag, worked: true };
+  r = finish(r, th, st, W);
   // asked in Portuguese and answered with the site's words, which are English: said once
-  if (st.lang === 'pt' && !st.enTold && !r.joke && r.say.split(' ').length >= 6 && langOf(r.say, words(r.say)) === 'en') { st.enTold = true; r = { ...r, say: \`O site é escrito em inglês, e eu respondo com as palavras dele. \${r.say}\` }; }
+  if (st.lang === 'pt' && !st.enTold && !r.joke && !r.framed && ((plainSay) => plainSay.split(' ').length >= 6 && langOf(plainSay, words(plainSay)) === 'en')(r.say.replace(/“[^”]*”/g, ' ').replace(/\\s+/g, ' ').trim())) { st.enTold = true; r = { ...r, say: \`O site é escrito em inglês, e eu respondo com as palavras dele. \${r.say}\` }; }
   if (!r.meta) st.prev = { q: raw, say: r.say, rows: r.rows, joke: r.joke };
   if (!r.clear) st.took = Math.round(((typeof performance !== 'undefined' ? performance.now() : 0) - t0) * 10) / 10;
   if (!r.joke && !r.go) st.asked = undefined;
@@ -851,11 +898,11 @@ export function reply(raw: string, st: AskState): Reply {
   if (r.rows?.length) st.rows = r.rows;
   // a run of questions off the subject ends with one on it; a joke or a riddle is no longer the last thing said
   if (!r.joke) { st.off = 0; st.lastKind = undefined; }
-  return afterAgent(r, raw0, st, ag);
+  return afterAgent(r, raw0, st, ag, th.did, th.q0);
 }
 /** After the engine: the greeting a visitor's introduction asked for, an answer already given said only in short,
     and the trail of what this answer was found with. */
-function afterAgent(r: Reply, raw0: string, st: AskState, ag: { ctx?: string; hi?: string; worked?: boolean; raw2?: boolean }): Reply {
+function afterAgent(r: Reply, raw0: string, st: AskState, ag: { ctx?: string; hi?: string; worked?: boolean; raw2?: boolean }, did?: string, q0?: string): Reply {
   const L: Lang = st.lang ?? 'en';
   st.langNext = undefined;
   if (ag.hi) r = { ...r, say: \`\${ag.hi} \${r.say}\` };
@@ -867,13 +914,16 @@ function afterAgent(r: Reply, raw0: string, st: AskState, ag: { ctx?: string; hi
     r = { ...r, say: \`\${oneOf(st.picks ??= {}, \`same.\${L}\`, SAME[L])} \${first}\` };
   } else if (!r.joke && !r.meta) { said.push(key); if (said.length > 24) said.shift(); }
   if (r.meta || r.clear) return r;
-  const hits = link(read(raw0)).map(hitName).filter(Boolean), found = [...new Set(hits)].slice(0, 3);
+  // (a question the mind put again, shorter or in the other language: the names are the ones it was asked with)
+  // (a tool "found" by a word one letter off its name, "reach" for React, was never found: not said)
+  const qf = read(q0 ?? raw0);
+  const hits = link(qf).filter((h) => !(h.k === 'tool' && !TOOLS[h.v as number].alias.includes(qf.ws.slice(h.at, h.at + h.span).join(' ')))).map(hitName).filter(Boolean), found = [...new Set(hits)].slice(0, 3);
   const looked = [...new Set([srcOf(r.go), ...(r.rows ?? []).map((x) => srcOf(x.act))].filter((x): x is string => !!x))].slice(0, 3);
   const own = r.joke && !ag.worked ? (st.bank && st.bank.n === st.count ? 'his' : 'talk') : undefined;
   const w = ag.hi ? st.who : undefined, noted = w ? [w.name, w.role, w.at].filter(Boolean).join(', ') : undefined;
   const intro = !!w && !ag.raw2;
   const quoted = own === 'talk' && /“[^”]{12,}”/.test(r.say) && (r.rows ?? []).some((x) => x.act.k === 'article') ? 'Articles' : undefined;
-  const t: Trail = { found: own || intro ? [] : found, ctx: ag.ctx, looked: own ? [] : looked, read: own ? 0 : SEEN.read, own: intro ? undefined : own, ms: st.took ?? 0, worked: ag.worked, noted, quoted };
+  const t: Trail = { found: own || intro ? [] : found, ctx: ag.ctx, looked: own ? [] : looked, read: own ? 0 : SEEN.read, own: intro ? undefined : own, ms: st.took ?? 0, worked: ag.worked, noted, quoted, did: own ? undefined : did };
   st.trail = t;
   return { ...r, trail: trailSaid(t, L) };
 }
@@ -887,7 +937,7 @@ function answer(raw: string, st: AskState): Reply {
   st.count = (st.count ?? 0) + 1; st.first ??= raw.trim().slice(0, 80);
   if (/\\bbraz\\b/i.test(raw)) q.alt = [read(raw.replace(/\\bbraz(?: de pina)?['’]s\\b/gi, 'his').replace(/\\bbraz(?: de pina)?\\b/gi, 'he')), read(raw.replace(/\\bd[oe] braz(?: de pina)?\\b/gi, 'dele').replace(/\\b(?:o )?braz(?: de pina)?\\b/gi, 'ele'))];
   const L = link(q);
-  const lang: Lang = (st.lang = st.langNext ?? langOf(L.length ? '' : raw, q.ws.filter((_, i) => !L.some((h) => i >= h.at && i < h.at + h.span)), st.lang));
+  const lang: Lang = (st.lang = st.langNext ?? langFor(raw, q, st));
   st.langNext = undefined;
   /** This line's own words, in the language of the question (what the site prints is quoted as it is printed). */
   const T = (en: string, pt: string) => (lang === 'pt' ? pt : en);
@@ -1511,6 +1561,13 @@ function answer(raw: string, st: AskState): Reply {
   // ── The newest, the oldest
   if (asks('newest') || asks('oldest')) {
     const set = filtered(q, kinds, placeJ, years, tool).filter((x) => yearOf(x)).sort((a, b) => (asks('oldest') ? yearOf(a) - yearOf(b) : yearOf(b) - yearOf(a)));
+    // (several of one year: the site dates its cases by the year, so it says which share it, and picks none)
+    const top = set.filter((x) => yearOf(x) === yearOf(set[0]));
+    if (top.length > 1 && !describeFilter(kinds, placeJ, years, tool)) {
+      focus({ k: 'case', id: top[0] });
+      const old = asks('oldest'), names = top.map((x) => cases[x].name), y = yearOf(top[0]);
+      return { say: T(\`The \${old ? 'oldest' : 'newest'} year on the site is \${y}, and \${count(top.length, 'case')} share it: \${and(names)}.\`, \`O ano \${old ? 'mais antigo' : 'mais novo'} do site é \${y}, e \${countPt(top.length, 'case é', 'cases são')} dele: \${andPt(names)}.\`), rows: listed(set.map((x) => caseRow(x, p)), 'by year') };
+    }
     if (set.length) { focus({ k: 'case', id: set[0] }); return { say: \`\${asks('oldest') ? T('The oldest', 'O mais antigo') : T('The newest', 'O mais novo')}\${describeFilter(kinds, placeJ, years, tool) ? \` \${describeFilter(kinds, placeJ, years, tool)}\` : ''}: \${head(set[0])}. \${end(blurbOf(set[0]))}\`, rows: listed(set.map((x) => caseRow(x, p)), 'by year') }; }
   }
 
@@ -2079,4 +2136,66 @@ function persona(to: Persona, st: AskState): Reply {
   return { say, persona: to, rows: (pt ? SUGGEST_PT : SUGGEST)[to].map((x) => ask(x)) };
 }
 export const pickPersona = persona;
+
+// ── The site as the mind reads it (askmind.ts): the cases and the places as rows of facts, the names a question
+//    holds, and the engine itself, to ask a part of a longer question. Built once, when a line is first used.
+let WORLD: World | null = null;
+function world(): World {
+  if (WORLD) return WORLD;
+  const kindAsk = KINDS.map((k) => ({ k: k.k, label: k.label, pt: k.pt, ask: k.ask, not: k.not ?? [] }));
+  return (WORLD = {
+    now: Math.max(NOW, new Date().getFullYear()),
+    cases: CASES.map((id) => ({
+      id, name: cases[id].name, org: orgOf(id), year: yearOf(id), personal: personal(id), kinds: [...KIND_OF[id]], scope: scopeOf(id), role: roleOf(id), blurb: end(blurbOf(id)),
+      parts: partsOf(id).map((x) => ({ id: x.id, title: x.title })), tools: toolsOf(id).map((x) => x.t.name), people: PEOPLE.filter((x) => x.at.some((s) => s.id === id && s.field === 'credits')).map((x) => x.name),
+      credits: teamOf(id), wrong: SENTS.some((x) => x.id === id && x.field !== 'credits' && (FAILED.test(x.s) || FELL.test(x.s))), impact: impactOf(id).map((x) => \`\${x.n} \${x.k}\`), context: overview(id, 'context'), outcome: overview(id, 'outcome'), place: PLACES.findIndex((x) => x.cases.includes(id) || fold(orgOf(id)) === fold(x.name)), status: metaOf(id, 'Status'),
+    })),
+    places: PLACES.map((x, i) => ({ i, id: x.id, name: x.name, role: x.role, from: x.from, to: x.now ? Math.max(NOW, new Date().getFullYear()) : x.to, now: !!x.now, cases: [...x.cases], de: dePt(x), em: dePt(x).replace(/^d/, 'n'), school: x.id === 'start', text: x.text, pieces: piecesAt(x).map((r) => r.t) })),
+    kinds: kindAsk,
+    studies: experiments.length + work.pieces.length,
+    articles: articles.list.length,
+    words,
+    // (\`loose\`: a tool found by a word one letter off its name, "reach" for React: a name, but never a filter)
+    names: (raw) => { const q = read(raw); return link(q).map((h) => ({ k: h.k, v: h.v, at: h.at, span: h.span, name: hitName(h), loose: h.k === 'tool' && !TOOLS[h.v as number].alias.includes(q.ws.slice(h.at, h.at + h.span).join(' ')) })); },
+    lead: split(clean(story.lead)),
+    kindsAt: (ws, taken) => {
+      const out: Array<{ k: string; at: number; span: number }> = [];
+      for (const k of kindAsk) for (const x of k.ask) {
+        const xs = x.split(' ');
+        for (let i = 0; i + xs.length <= ws.length; i++) {
+          if (xs.some((_, j) => taken[i + j])) continue;
+          if (!xs.every((w, j) => ws[i + j] === w || (w.length > 3 && stem(ws[i + j]) === stem(w)))) continue;
+          if (k.not.some((n) => \` \${ws.slice(i, i + 3).join(' ')} \`.includes(\` \${n} \`))) continue;
+          if (!out.some((o) => o.k === k.k)) out.push({ k: k.k, at: i, span: xs.length });
+        }
+      }
+      return out.sort((a, b) => a.at - b.at);
+    },
+    caseRow: (id, st) => caseRow(id as CaseId, st.persona),
+    placeRow: (i) => placeRow(PLACES[i]),
+    ask: (q, d) => ask(q, d),
+    experience: EXPERIENCE,
+    run: (raw, st) => turn(raw, st).r,
+    focus: (st, f) => { st.focus = f; st.last = { ...(st.last ?? {}), id: f.k === 'case' || f.k === 'part' ? f.id : f.k === 'app' ? 'kuroko' : undefined }; },
+    lang: (raw, st) => langFor(raw, read(raw), st),
+    tenure: (i, lang) => tenure(i, lang),
+    pt: {
+      quotes: [...new Set(CASES.flatMap((id) => [end(blurbOf(id)), overview(id, 'context') ?? '', overview(id, 'outcome') ?? '', ...split(cases[id].description)]).filter((x) => x.length >= 24))].sort((a, b) => b.length - a.length),
+      kinds: KINDS.map((k): [string, string] => [low(k.label), k.pt]),
+      places: PLACES.map((x) => ({ name: x.name, em: dePt(x).replace(/^d/, 'n'), de: dePt(x) })),
+    },
+    design: Number(story.facts.find((x) => /year/i.test(x.k))?.n ?? NOW - 2005),
+    tie: (a, b) => {
+      // a sentence of one case that names the other and says which came first ("four days before KUROKO’s first prompt")
+      // (its name without a number that ends it: "KUROKO 01" is "kuroko"; "77 Things" stays whole)
+      const called = (id: CaseId) => fold(cases[id].name).replace(/( \\d+)+$/, '');
+      const says = (x: CaseId, y: CaseId) => SENTS.find((s) => s.id === x && s.field !== 'credits' && \` \${fold(s.s)} \`.includes(\` \${called(y)}\`) && /\\b(before|after|first|next|later|earlier|days|weeks|months)\\b/i.test(s.s));
+      const s = says(a as CaseId, b as CaseId) ?? says(b as CaseId, a as CaseId);
+      return s ? { s: s.s, label: s.label, act: s.act } : null;
+    },
+    studyTitle: (key) => studyOf(key)?.title ?? '',
+    appName: (g) => APPS[g]?.name ?? '',
+    partTitle: (id, sec) => partOf(id as CaseId, sec)?.title ?? '',
+  });
+}
 `;export{e as default};
