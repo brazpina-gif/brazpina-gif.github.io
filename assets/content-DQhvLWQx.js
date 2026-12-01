@@ -2180,6 +2180,31 @@ export const cases: Record<CaseId, Case> = Object.fromEntries(Object.entries(com
 export const work = {
   title: 'Work',
   line: 'The cases, hung together',
+  // His line under the title, as Articles has its own (Braz, 2026-12-01: "assim como temos duas linhas de frase no
+  // Articles… as most of my work at Microsoft is confidential, you will see a lot of my personal projects… melhore essa
+  // frase para ficar mais profissional, não soar como se meus projetos fossem experimentos vazios"). Every clause is a
+  // fact the site prints: Microsoft's work under NDA (Experience), "Most of what I design now, I also build" (the
+  // home's lead); the last clause his ("and sometimes pure curiosity manifestation… tipo isso é melhor", 2026-12-01), in
+  // the words About gives his ideas ("I fish some out and make them into real things"). On two lines at 1440, as
+  // Articles' is: a version with Yanko Design's eleven write-ups took three.
+  intro: 'My Microsoft work is mostly confidential. Much of this is my own: products I design and build, and sometimes pure curiosity, made real.',
+  // The kinds of work, for the island's Work and the line under his (Braz, 2026-12-01: "se eu der hover em work,
+  // expande… com os tipos de projeto, AI, UI, Brand, 3d, motion… os 4 principais tipos de trabalho que tenho e um all
+  // no fim"). Four, as a studio's index has them, each a set of Work's keys read off what the site says of each piece:
+  // AI where its case or note says it was made with or for AI (3TONIC "coded with AI", gryd8 writes prompts for AI
+  // tools, the Copilot studies are AI devices; KODŌ-7 says nothing of AI and is not in it); Product, the digital
+  // products and tools; Brand, identities, print, events and the Copilot icon; 3D and motion, the renders, the films
+  // and the tools made for them. A piece may be in more than one.
+  kinds: [
+    { id: 'ai', label: 'AI', line: 'Made with AI or for it: an agent studio, tools built by directing agents, and devices for Copilot.',
+      keys: ['kuroko', 'dos', 'dotetsu', 'deck', 'tools/gryd8', 'tools/3tonic', 'p/vstudio', 'p/copilot', 's/copilot-dock', 's/copilot-home', 's/copilot-fellow', 's/copilot-veja'] },
+    { id: 'product', label: 'Product', line: 'Apps, tools and sites, designed and built.',
+      keys: ['kuroko', 'dos', 'dotetsu', 'deck', 'tools/gryd8', 'tools/3tonic', 'tools/kodo7', 'p/vstudio'] },
+    { id: 'brand', label: 'Brand', line: 'Identities, a book, packaging, campaigns and events.',
+      keys: ['uber/rebrand', 'uber/77things', 'uber/money', 'uber/beacon', 'p/layla', 'p/peppino', 'p/ebay-posters', 'p/ebay-book', 'p/elevate', 'p/frontier', 'p/copilot'] },
+    { id: '3d', label: '3D and motion', line: 'Objects modelled, lit and animated, and the films made of them.',
+      keys: ['a79', 'dotetsu', 'tools/kodo7', 'p/copilot', 'p/frontier', 'p/elevate', 'p/keycaps', 'p/disc', 'p/pendants', 's/*'] },
+  ] as Array<{ id: string; label: string; line: string; keys: string[] }>,
   unit: 'projects', // what the numbered pieces on the sheet are called
   // The foot of the sheet, as on brazdepina.com.
   contact: 'I’m always eager to connect and talk about life and design.',

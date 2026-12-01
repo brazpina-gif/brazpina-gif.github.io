@@ -111,4 +111,4 @@ English, Portuguese
 
 ---
 Portfolio: https://brazdepina.com · PDF: https://brazdepina.com/resume/Braz-De-Pina-Resume.pdf · JSON: https://brazdepina.com/resume/resume.json
-Updated 2026-11-30
+Updated 2026-12-01

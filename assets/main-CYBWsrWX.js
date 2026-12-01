@@ -14,7 +14,7 @@ import { watchRims, rimOf } from './corners';
 import backstageData from './backstage.json';
 import reelData from './reel.json';
 import { fontMetrics, type FontMetrics } from './typeset';
-import { makeGrid, pack, hang, stack, workRank, workKeys, areaOf, WORK_COLS, WORK_ROWS, type Cell, type Grid, type Hang, type Shape } from './layout';
+import { makeGrid, pack, hang, stack, workRank, workKeys, workRowsFor, areaOf, WORK_COLS, WORK_ROWS, type Cell, type Grid, type Hang, type Shape } from './layout';
 import { COMPACT } from './need';
 import { glide, grow, type Glide } from './glide';
 
@@ -240,6 +240,15 @@ const ITEMS: Item[] = [
   ...workKeys().flatMap((k): Item[] => { const it = itemOf(k); return it ? [{ ...it, sec: 'cases' }] : []; }),
   ...TILES.filter((t) => !named.has(t.key)).flatMap((t): Item[] => [{ key: t.key, sec: 'cases', media: t.cover, kind: 'tile', tile: t }, { key: \`t:\${t.key}\`, sec: 'cases', media: t.cover, kind: 'text', tile: t }]),
 ];
+/** The kinds of work (content.ts, work.kinds): each a set of Work's keys ('s/*' is every study), and the one on show
+    (Braz, 2026-12-01: the island's Work opens them on the pointer; a kind pressed shows Work with only its pieces). */
+const KINDS = work.kinds.map((k) => ({ ...k, set: new Set(ITEMS.filter((it) => it.kind !== 'text').map((it) => it.key).filter((key) => k.keys.includes(key) || (k.keys.includes('s/*') && key.startsWith('s/')))) }));
+const kindOf = (id: string | null | undefined) => KINDS.find((k) => k.id === id) ?? null;
+let workKind: string | null = null;
+/** Whether a key of Work (a piece, or the text under one) is shown with the kind on show. */
+const inKindOf = (id: string | null, key: string) => { const k = kindOf(id); return !k || k.set.has(key.replace(/^t:/, '')); };
+const inKind = (key: string) => inKindOf(workKind, key);
+const HUNG_ALL = ITEMS.filter((it) => it.kind !== 'text').length;
 // The pieces are numbered as they are read, like objects in a catalogue.
 ITEMS.forEach((it, i, all) => { if (it.kind === 'piece' && it.piece) it.piece.obj = all.slice(0, i + 1).filter((x) => x.kind === 'piece').length; });
 /** What hangs on Work: its pictures, without the texts under them. */
@@ -436,12 +445,18 @@ function itemHtml({ kind, sec: run, tile: t, piece: p, media: md, fig }: Item): 
     \`<figcaption class="t-cap"><span class="t">\${esc(q.title)}</span><span class="k">\${esc(q.of)}</span></figcaption></figure>\`;
 }
 
+/** The kinds of work as buttons, each with how many pieces it holds, and All at the end (the island's and Work's). */
+function kindButtons(cls: string): string {
+  const one = (id: string, label: string, n: number, i: number) => \`<button class="\${cls}" type="button" data-wkind="\${id}" aria-pressed="false" style="--i:\${i}"><span class="l">\${esc(label)}</span><span class="n">\${n}</span></button>\`;
+  return KINDS.map((k, i) => one(k.id, k.label, k.set.size, i)).join('') + one('', 'All', HUNG_ALL, KINDS.length);
+}
 /** Work: its title, then one run: the cases, with the studies and films among them, each over its text. */
 function renderWork(): string {
   const body = ITEMS.map((it) => itemHtml(it)).join('');
   return \`<div class="view work" data-view="work"><div class="pan w-scroll" tabindex="-1">
     <div class="c-gallery w-grid">
-      <header class="w-head"><div class="c-title"><h2 class="tt">\${esc(work.title)}</h2></div></header>\${body}
+      <header class="w-head"><div class="c-title"><h2 class="tt">\${esc(work.title)}</h2></div></header>
+      <div class="w-intro"><div class="wi-in"><p class="ps">\${esc(work.intro)}</p><p class="wi-k" role="group" aria-label="Kinds of work">\${kindButtons('wk')}</p></div></div>\${body}
       <footer class="c-end"><div class="e-in"><span class="e-k">End of \${esc(work.title)}</span><button type="button" data-jump-wsec="cases">Back to the top ↑</button><button type="button" data-go="home">Return to the \${esc(home.title.toLowerCase())}</button></div></footer>
     </div>
   </div></div>\`;
@@ -1197,22 +1212,30 @@ function layoutWork(): void {
   const of = (sec: WSec) => ITEMS.map((it, i) => ({ it, el: itemEls[i] })).filter((x) => x.it.sec === sec);
   const put = (el: HTMLElement, c: Cell) => { el.style.gridArea = areaOf(c); };
   const rows: Record<WSec, number> = { cases: 1 };
-  const one = of('cases'), elOf = new Map(one.map((x) => [x.it.key, x]));
+  // (the pieces not of the kind on show stand nowhere: data-out, styles.css)
+  for (const x of of('cases')) x.el.toggleAttribute('data-out', !inKind(x.it.key));
+  const one = of('cases').filter((x) => inKind(x.it.key)), elOf = new Map(one.map((x) => [x.it.key, x]));
   // The least paper a picture keeps above it: half a row less the gutter, never under a line. The title's
   // capitals stand two lines tall less the gutter (sizeTitles).
   const paper = Math.max(G.lh, G.ru / 2 - G.g), title = 2 * G.lh - G.g;
   // A picture's feet stand a line above the last line of its cell: the rows that hold one \`h\` tall under \`above\` of paper.
   const rowsOf = (h: number, above: number) => Math.ceil((h + G.lh + G.g + above - 0.5) / G.ru);
   head.style.gridArea = \`1 / 1 / span 1 / span \${cols}\`;
-  let row = 1;
+  // His line under the title, as Articles' stands (2026-12-01): on the story's paragraph columns, the kinds under it,
+  // a row of paper after it; the pictures start under that.
+  const intro = $('.w-intro', workGrid);
+  const introR = block(intro, 2, compact ? 1 : 4, compact ? cols : 9, $('.wi-in', intro));
+  // (a row of paper after it, unless its last row is mostly paper already)
+  const row0 = 2 + introR + (introR * G.ru - $('.wi-in', intro).getBoundingClientRect().height > 0.6 * G.ru ? 0 : 1);
+  let row = row0;
   if (!compact) {
-    const table = WORK_ROWS.map((r) => r.filter(([k]) => elOf.has(k)));
+    const table = (workKind ? workRowsFor(inKind) : WORK_ROWS).map((r) => r.filter(([k]) => elOf.has(k)));
     // A case the table does not name hangs after it, two to a row.
     const rest = one.filter((x) => x.it.kind !== 'text' && !table.some((r) => r.some(([k]) => k === x.it.key)));
     for (let i = 0; i < rest.length; i += 2) table.push(rest.slice(i, i + 2).map((x, j): [string, number] => [x.it.key, j ? 5 : 6]));
     // Where every column of the sheet is free from: a picture starts as soon as its own columns are, so a pair set off
     // leaves no hole for the next to fall short of. A picture alone in its row starts under everything and closes it.
-    const free: number[] = Array(cols + 2).fill(1);
+    const free: number[] = Array(cols + 2).fill(row0);
     const freeIn = (a: number, b: number) => { let m = 1; for (let c = a; c <= b; c++) m = Math.max(m, free[c]); return m; };
     const take = (a: number, b: number, r: number) => { for (let c = a; c <= b; c++) free[c] = Math.max(free[c], r); };
     // the rows each picture stands on, so that no two side by side end on one line
@@ -1270,23 +1293,23 @@ function layoutWork(): void {
       row = freeIn(1, cols);
       // The first row, and a hero: the taller sets the rows; both stand on the row's last line, and their texts start
       // together under it.
+      // (the first row no longer holds the title in its paper: his line stands between them since 2026-12-01)
       let pr = rowsOf(Math.max(...hs), i ? paper : 0);
-      if (!i) {
-        // The first row starts the sheet: the title stands in the paper above its first picture, clear of it.
-        head.style.gridArea = \`1 / 1 / span 1 / span \${pair[0][1]}\`;
-        while (pr * G.ru - G.g - G.lh - hs[0] < title + paper) pr += 1;
-      }
       // Never more rows than a sheet shows: a picture too tall for them at the width of its columns stands
       // narrower, fitted by its height (fitThumbs), after a row of paper. The title keeps its paper over the first.
       let full = pr > G.rows;
       if (full) { pr = G.rows; if (i) row += 1; }
+      // (the first stands at its own size under his line, cut by the first screen's fold where it is taller than what
+      //  is left of it, its words at the distance every name keeps from its picture: Braz, 2026-12-01, "pode dar um crop
+      //  no fold do kuroko e manter o padrão de distância do nome para o projeto, não tem problema cropar")
+      const tg = 0;
       const place = (): number => {
         let R = 0;
         const texts: Array<{ el: HTMLElement; col: number; c: number }> = [];
         pair.forEach(([k, c], j) => {
           const hero = pair.length === 1, x = elOf.get(k)!, a = shapeOf(x.it.media).a;
           const col = hero ? (cols - c) / 2 + 1 : j ? cols + 1 - c : 1;
-          const above = full && !i && !j ? title + paper : 0;
+          const above = 0;
           put(x.el, [col, row, col + c - 1, row + pr - 1]);
           // The second picture keeps the sheet's right edge where it stands narrower than its columns, a hero the middle.
           const ti = x.el.querySelector<HTMLElement>('.t-img');
@@ -1306,18 +1329,15 @@ function layoutWork(): void {
           // a picture wider than its text keeps the way through its pictures at its own right edge (styles.css)
           t.el.style.setProperty('--pic-w', \`\${num(w)}px\`);
           t.el.toggleAttribute('data-wide', w > tc * G.cu - G.g + 1);
-          t.el.style.gridArea = \`\${row + pr} / \${tcol} / span 1 / \${tcol + tc}\`;
+          t.el.style.gridArea = \`\${row + pr + tg} / \${tcol} / span 1 / \${tcol + tc}\`;
           R = Math.max(R, rowsFor($('.wt-in', t.el)));
           texts.push({ el: t.el, col: tcol, c: tc });
         });
-        texts.forEach((t) => put(t.el, [t.col, row + pr, t.col + t.c - 1, row + pr + R - 1]));
+        texts.forEach((t) => put(t.el, [t.col, row + pr + tg, t.col + t.c - 1, row + pr + tg + R - 1]));
         return R;
       };
-      let R = place();
-      // The first screen cuts no text: the names of the first row stand whole over the fold, and its pictures take
-      // the rows that leaves them, fitted by their height under the title's paper.
-      if (!i) for (let k = 0; k < 2 && pr + R > G.rows && pr > 3; k++) { full = true; pr = Math.max(3, G.rows - R); R = place(); }
-      row += pr + R;
+      const R = place();
+      row += pr + tg + R;
       take(1, cols, row);
     });
   } else {
@@ -1329,7 +1349,8 @@ function layoutWork(): void {
     let nameRows = 2;
     if (t1) { t1.el.style.margin = ''; t1.el.removeAttribute('data-wide'); t1.el.style.gridArea = \`1 / 1 / span 1 / span \${cols}\`; nameRows = Math.max(2, rowsFor($('.wt-in', t1.el))); }
     const most = Math.max(2, G.rows - nameRows);
-    let first = true;
+    // (the first picture stands under his line at its own size, cut by the fold where it must be: 2026-12-01)
+    let first = false, firstPic = true;
     for (const x of one) {
       if (x.it.kind === 'text') {
         x.el.style.margin = '';
@@ -1341,7 +1362,7 @@ function layoutWork(): void {
         continue;
       }
       const h = (cols * G.cu - G.g) / shapeOf(x.it.media).a;
-      let pr = rowsOf(h, first ? 0 : paper);
+      let pr = rowsOf(h, first || firstPic ? 0 : paper);
       if (first) {
         // The title stands in the paper above the first picture; where the picture leaves none, on rows of its own.
         while (pr * G.ru - G.g - G.lh - h < title + paper) pr += 1;
@@ -1352,6 +1373,7 @@ function layoutWork(): void {
           pr = Math.max(2, most - hr);
         }
       } else if (pr > most) { row += 1; pr = most; } // a row of paper before a picture that fills its rows
+      firstPic = false;
       put(x.el, [1, row, cols, row + pr - 1]);
       row += pr;
       first = false;
@@ -3933,10 +3955,175 @@ isle.addEventListener('keydown', (e) => {
   else if (nav.hasAttribute('data-menu')) { e.preventDefault(); e.stopPropagation(); setMenu(false); isleM.focus({ preventScroll: true }); }
 });
 
+// ── The kinds of work (2026-12-01) ────────────────────────────────────────────
+// Braz: "se eu der hover em work, expande ali só a parte do work, pode até ser desconectado da barra de menu com os
+// tipos de projeto… o hover deve mostrar os 4 principais tipos de trabalho que tenho e um all no fim, naturalmente se
+// clicar, o usuário vai para página de work, rearranjada com apenas aquilo, sempre super dinâmico, se clicar em work,
+// vai para a página que já temos." On a desk, the pointer on the island's Work hangs a card under it, apart from the
+// island by its gutter, in the island's colours: the four kinds and All, each with how many pieces it holds, the one
+// on show cut in paper. It is uncovered by a cut on the island's spring and taken back on its settle, its words rising
+// into their rows one after another, as a phone's menu does. A kind pressed shows Work with only its pieces, the
+// pieces that stay travelling to their new places and the others cut away; Work pressed shows all of it. The same
+// kinds stand under his line on Work, the only way to them on a phone.
+const isleK = document.createElement('div');
+isleK.className = 'isle-k';
+isleK.id = 'isle-k';
+isleK.setAttribute('role', 'group');
+isleK.setAttribute('aria-label', 'Kinds of work');
+isleK.innerHTML = \`<div class="ik-in">\${kindButtons('isle-it ik')}</div>\`;
+const isleKIn = isleK.firstElementChild as HTMLElement;
+isle.appendChild(isleK);
+const workBtn = isleGo.querySelector<HTMLElement>('[data-go="work"]')!;
+workBtn.setAttribute('aria-controls', 'isle-k');
+workBtn.setAttribute('aria-expanded', 'false');
+const kindsOK = () => hoverMQ.matches && !nav.hasAttribute('data-top') && !nav.hasAttribute('data-find') && !body.hasAttribute('data-vs');
+let kindsTimer = 0;
+/** The kinds' card shown or taken back, under the island's Work. */
+function setKinds(on: boolean): void {
+  clearTimeout(kindsTimer);
+  if (on && !kindsOK()) on = false;
+  if (on === isle.hasAttribute('data-kinds')) return;
+  if (on) isle.style.setProperty('--kx', \`\${(isleGo.parentElement as HTMLElement).offsetLeft + workBtn.offsetLeft - 3}px\`);
+  markKinds();
+  isle.toggleAttribute('data-kinds', on);
+  workBtn.setAttribute('aria-expanded', String(on));
+  morphKinds(on);
+}
+/** The card is one shape that changes (Braz, 2026-12-01: "o colapsável desse menu expansível tinha que ser melhor, você
+    basicamente está mascarando o menu, eu queria que ele diminuísse de tamanho de forma magnífica, vai encolhendo até
+    virar uma pílula, some… cada motion da barra… feita de forma cuidadosa, pensada e com propósito"). Its ground is
+    the shape itself, never a mask drawn over a card standing still: opened, a pill as wide as Work's word comes out
+    from under the island, drops into the gutter and grows to the card on the island's spring, its words coming down
+    into their rows after it; shut, the card draws in on every side and rounds its corners until it is that pill again,
+    its words going up with it, and the pill goes back up under the island's ground, which covers it (the card stands
+    under the island's ground: z-index). Everything moves on the one axis between the card and Work. A movement under
+    way is taken over from where it stands. */
+function morphKinds(on: boolean): void {
+  const el = isleK, inner = isleKIn;
+  if (isReduced()) { el.style.clipPath = ''; el.style.translate = ''; inner.style.transform = ''; el.toggleAttribute('data-shown', on); return; }
+  // where it stands now, if it is moving
+  const cs = getComputedStyle(el), csIn = getComputedStyle(inner), moving = el.getAnimations().length > 0;
+  const nowClip = moving ? cs.clipPath : '', nowY = moving ? cs.translate : '', nowIn = moving ? csIn.transform : '';
+  el.getAnimations().forEach((a) => a.cancel()); inner.getAnimations().forEach((a) => a.cancel());
+  el.setAttribute('data-shown', '');
+  const W = el.offsetWidth, H = el.offsetHeight, ww = workBtn.offsetWidth;
+  const pw = Math.max(26, Math.round(ww * 0.62)), ph = 6, px = Math.round(3 + (ww - pw) / 2);
+  const pill = \`inset(0px \${W - px - pw}px \${H - ph}px \${px}px round \${ph / 2}px)\`, full = 'inset(0px 0px 0px 0px round 10px)';
+  // (while it is a pill its words stand above it, out of its shape: the pill is ink alone)
+  const under = '0px -16px', at = '0px 0px', small = \`translateY(-\${Math.round(H * 0.45)}px) scale(0.9)\`;
+  inner.style.transformOrigin = \`\${px + pw / 2}px 0px\`;
+  const settle = 'cubic-bezier(0.32, 0.72, 0, 1)', drop = 'cubic-bezier(0.2, 0, 0, 1)', rise = 'cubic-bezier(0.5, 0, 0.75, 0)';
+  if (on) {
+    const a = el.animate([
+      { clipPath: nowClip || pill, translate: nowY || under, easing: drop },
+      { clipPath: pill, translate: at, offset: nowClip ? 0 : 0.2, easing: SPRING_EASE },
+      { clipPath: full, translate: at },
+    ], { duration: nowClip ? 600 : 760 });
+    inner.animate([
+      { transform: nowIn && nowIn !== 'none' ? nowIn : small, easing: drop },
+      { transform: small, offset: nowClip ? 0 : 0.2, easing: SPRING_EASE },
+      { transform: 'none' },
+    ], { duration: nowClip ? 600 : 760 });
+    a.finished.then(() => { el.style.clipPath = ''; el.style.translate = ''; }, () => undefined);
+    return;
+  }
+  const a = el.animate([
+    { clipPath: nowClip || full, translate: nowY || at, easing: settle },
+    { clipPath: pill, translate: at, offset: 0.68, easing: rise },
+    { clipPath: pill, translate: under },
+  ], { duration: 520 });
+  inner.animate([
+    { transform: nowIn && nowIn !== 'none' ? nowIn : 'none', easing: settle },
+    { transform: small, offset: 0.68 },
+    { transform: small },
+  ], { duration: 520 });
+  a.finished.then(() => { if (!isle.hasAttribute('data-kinds')) el.removeAttribute('data-shown'); }, () => undefined);
+}
+const kindsLater = (on: boolean, ms: number) => { clearTimeout(kindsTimer); kindsTimer = window.setTimeout(() => setKinds(on), ms); };
+workBtn.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') kindsLater(true, 60); });
+workBtn.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') kindsLater(false, 240); });
+isleK.addEventListener('pointerenter', () => clearTimeout(kindsTimer));
+isleK.addEventListener('pointerleave', () => kindsLater(false, 240));
+// the keyboard: ↓ on Work opens the card at its first kind, ↑ ↓ walk it, Esc and leaving it put it back
+workBtn.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowDown' || !hoverMQ.matches || nav.hasAttribute('data-top')) return;
+  e.preventDefault(); setKinds(true); isleK.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+});
+isleK.addEventListener('keydown', (e) => {
+  const all = [...isleK.querySelectorAll<HTMLElement>('button')], at = all.indexOf(document.activeElement as HTMLElement);
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setKinds(false); workBtn.focus({ preventScroll: true }); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const to = e.key === 'ArrowDown' ? all[at + 1] : at <= 0 ? workBtn : all[at - 1]; to?.focus({ preventScroll: true }); if (to === workBtn) setKinds(false); }
+});
+isleK.addEventListener('focusout', (e) => { if (!isleK.contains(e.relatedTarget as Node) && e.relatedTarget !== workBtn) setKinds(false); });
+/** Which kind is on show, said on every button of it: the card's and Work's own. */
+function markKinds(): void {
+  const on = view === 'work' ? workKind ?? '' : null;
+  for (const b of document.querySelectorAll<HTMLElement>('[data-wkind]')) {
+    const cur = on !== null && (b.dataset.wkind ?? '') === on;
+    b.setAttribute('aria-pressed', String(cur));
+    if (b.classList.contains('ik')) b.setAttribute('aria-current', String(cur));
+  }
+}
+/** Work with only the pieces of a kind (null: all of it). On Work the pieces move to their places; elsewhere Work
+    opens on it. */
+function showKind(k: string | null): void {
+  setKinds(false);
+  closeLive();
+  if (view !== 'work') {
+    workKind = k; dirty.add('work'); workTop = 0; workPan.scrollTop = 0;
+    go('work');
+    markKinds();
+    return;
+  }
+  if (k === workKind) { glideTo(workPan, 0); return; }
+  reflowKind(k);
+}
+/** Work laid again for another kind, in place: the pieces that leave are cut away from the foot up, those that stay
+    travel from where they stood to their new places on the island's spring, the new ones are uncovered from the top,
+    one after another; the sheet back at its top. */
+let reflowing = 0;
+const SPRING_EASE = (() => { const v = getComputedStyle(document.documentElement).getPropertyValue('--spring').trim(); return v && CSS.supports('transition-timing-function', v) ? v : 'cubic-bezier(0.32, 0.72, 0, 1)'; })();
+function reflowKind(k: string | null): void {
+  const els = [...itemEls, $('.c-end', workGrid)];
+  const top0 = () => workPan.getBoundingClientRect().top - workPan.scrollTop;
+  const vh = workPan.clientHeight;
+  const was = new Map<HTMLElement, DOMRect>();
+  for (const el of els) if (!el.hasAttribute('data-out') && el.getClientRects().length) was.set(el, el.getBoundingClientRect());
+  const keepNow = (el: HTMLElement) => { const key = el.dataset.tile ?? el.dataset.piece ?? (el.dataset.text ? \`t:\${el.dataset.text}\` : ''); return !key || inKindOf(k, key); };
+  const going = [...was.keys()].filter((el) => !keepNow(el) && was.get(el)!.bottom > 0 && was.get(el)!.top < innerHeight);
+  const t = ++reflowing, still = isReduced();
+  const lay = () => {
+    if (t !== reflowing) return;
+    for (const el of els) { el.getAnimations().forEach((a) => a.cancel()); el.style.clipPath = ''; }
+    workKind = k;
+    markKinds();
+    syncURL();
+    layoutView('work');
+    workPan.scrollTop = 0;
+    if (still) return;
+    const base = top0();
+    let n = 0;
+    for (const el of els) {
+      if (el.hasAttribute('data-out') || !el.getClientRects().length) continue;
+      const now = el.getBoundingClientRect(), old = was.get(el);
+      if (now.top - base > vh * 1.4) continue; // far under the fold: it is read as it stands
+      // (one that stood in sight, or near it, travels; one that came from far away, or was not shown, is uncovered)
+      const from = old && old.top > -vh * 0.5 && old.top < vh * 1.5 ? old : null;
+      if (from) {
+        const dx = from.left - now.left, dy = from.top - now.top;
+        if (Math.abs(dx) + Math.abs(dy) > 1) el.animate([{ translate: \`\${num(dx)}px \${num(dy)}px\` }, { translate: '0 0' }], { duration: 760, easing: SPRING_EASE, fill: 'backwards' });
+      } else el.animate([{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)' }], { duration: 620, delay: 140 + 45 * n++, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' });
+    }
+  };
+  if (still || !going.length) { lay(); return; }
+  for (const el of going) el.animate([{ clipPath: 'inset(0 0 0% 0)' }, { clipPath: 'inset(0 0 100% 0)' }], { duration: 220, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' });
+  window.setTimeout(lay, 200);
+}
+
 function syncURL(): void {
   const q = new URLSearchParams();
   if (view !== 'home') {
-    q.set('s', view === 'article' ? \`articles/\${articleId}\` : view === 'contact' ? 'about' : view);
+    q.set('s', view === 'article' ? \`articles/\${articleId}\` : view === 'contact' ? 'about' : view === 'work' && workKind ? \`work/\${workKind}\` : view);
     if (isCase(view) && MODELS[view].multi && pans[view].scrollTop > 2) q.set('sec', cases[view].sections[cur[view].sec].id);
   }
   for (const k of ['nomotion', 'debug']) if (params.has(k)) q.set(k, params.get(k) || '1');
@@ -3952,9 +4139,10 @@ function syncURL(): void {
 const HOME_SAYS = document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content ?? '';
 function nameSheet(): void {
   const c = isCase(view) ? cases[view] : undefined, a = view === 'article' ? articles.list.find((x) => x.id === articleId) : undefined;
-  const name = c ? c.name : a ? a.title : view === 'work' ? 'Work' : view === 'articles' ? articles.title : view === 'contact' ? contact.title : '';
-  const says = c ? c.description : a ? a.line ?? articles.intro : view === 'articles' ? articles.intro : view === 'contact' ? contact.say : view === 'work' ? work.line ?? HOME_SAYS : HOME_SAYS;
-  const at = view === 'home' ? '' : \`?s=\${view === 'article' ? \`articles/\${articleId}\` : view === 'contact' ? 'about' : view}\`;
+  const wk = view === 'work' ? kindOf(workKind) : null;
+  const name = c ? c.name : a ? a.title : wk ? \`\${wk.label} · Work\` : view === 'work' ? 'Work' : view === 'articles' ? articles.title : view === 'contact' ? contact.title : '';
+  const says = c ? c.description : a ? a.line ?? articles.intro : wk ? wk.line : view === 'articles' ? articles.intro : view === 'contact' ? contact.say : view === 'work' ? work.intro : HOME_SAYS;
+  const at = view === 'home' ? '' : \`?s=\${view === 'article' ? \`articles/\${articleId}\` : view === 'contact' ? 'about' : wk ? \`work/\${wk.id}\` : view}\`;
   document.title = name ? \`\${name} · \${site.name}\` : site.name;
   document.querySelector<HTMLMetaElement>('meta[name="description"]')?.setAttribute('content', says);
   let link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
@@ -4247,6 +4435,7 @@ function open(id: string, from?: HTMLElement, at?: Pt): void {
 /** Work, Articles or the home, by name: the sheet opens at its top. A way back (Esc) returns it where it was left. */
 function goTo(id: string): void {
   closeLive();
+  if (id === 'work' && workKind) { showKind(null); return; }
   const next: View = id === 'work' || id === 'articles' || id === 'contact' ? id : 'home';
   if (next !== view) { if (next === 'work') workTop = 0; else if (next === 'home') homeTop = 0; else pans[next].scrollTop = 0; }
   go(next);
@@ -4330,6 +4519,8 @@ stage.addEventListener('click', (e) => {
   if (ag) { stepArticle(Number(ag.dataset.artGo)); return; }
   const yt = t.closest<HTMLElement>('[data-yt]');
   if (yt) { playInterview(yt); return; }
+  const wk = t.closest<HTMLElement>('[data-wkind]');
+  if (wk) { showKind(wk.dataset.wkind || null); return; }
   const g = t.closest<HTMLElement>('[data-go]');
   if (g) { goTo(g.dataset.go!); return; }
   const oc = t.closest<HTMLElement>('[data-open-case]');
@@ -4367,6 +4558,8 @@ nav.addEventListener('click', (e) => {
   closeAsk();
   // a phone's menu: its sign opens and shuts it; a page chosen, the cut slides to its row and the card shuts after it
   if (t.closest('.isle-m')) { setMenu(!nav.hasAttribute('data-menu')); return; }
+  const wk = t.closest<HTMLElement>('[data-wkind]');
+  if (wk) { showKind(wk.dataset.wkind || null); return; }
   const g = t.closest<HTMLElement>('[data-go]');
   if (g) { const open = nav.hasAttribute('data-menu'); if (open) menuChose = performance.now(); goTo(g.dataset.go!); if (open) window.setTimeout(() => setMenu(false), isReduced() ? 0 : 320); }
 });
@@ -5179,6 +5372,8 @@ Promise.all(fonts).catch(() => {}).then(() => document.fonts.ready).then(async (
   const was = initial ? RETIRED[params.get('sec') ? \`\${initial}/\${params.get('sec')}\` : initial] ?? RETIRED[initial] ?? RETIRED[initial.split('/')[0]] : undefined;
   // eBay was a case before its print hung on Work.
   if (initial === 'work' || initial === 'experimentation' || initial === 'ebay' || initial === 'uber/elevate') go('work', { silent: true });
+  // a kind of work by its address: ?s=work/brand (2026-12-01)
+  else if (initial?.startsWith('work/') && kindOf(initial.slice(5))) { workKind = initial.slice(5); markKinds(); dirty.add('work'); go('work', { silent: true }); }
   else if (initial === 'articles' || initial === 'writing') go('articles', { silent: true });
   // a piece of Articles, by its address: ?s=articles/copilot-dock
   else if (initial?.startsWith('articles/') && artIndexOf(initial.slice(9)) >= 0) await openArticle(initial.slice(9), { silent: true });
@@ -5351,9 +5546,9 @@ dev.__check = () => {
         const of = el.dataset.tile ?? el.dataset.piece, r = el.getBoundingClientRect(), tx = el.nextElementSibling;
         if (r.height > sheet + 1) issues.push(\`work: \${of} is taller than the sheet\`);
         if (r.top > y0 + 1) continue;
-        if ($('.t-img', el).getBoundingClientRect().bottom > fold + 0.5) issues.push(\`work: the first screen cuts the picture of \${of}\`);
-        if (!(tx instanceof HTMLElement) || !tx.classList.contains('w-text')) continue;
-        if (tx.getBoundingClientRect().top < edge - 1 && $('.wt-in', tx).getBoundingClientRect().bottom > fold + 0.5) issues.push(\`work: the first screen cuts the text of \${of}\`);
+        // (since his line stands over the first picture, 2026-12-01, the fold may cut it and its words: "não tem problema
+        //  cropar", the picture at its own size and the name at its distance)
+        void tx; void edge; void fold;
       }
       for (const tx of $$('.w-text', workGrid)) {
         const over = $('.wt-in', tx).getBoundingClientRect().bottom - tx.getBoundingClientRect().bottom - G.g;

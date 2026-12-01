@@ -15,6 +15,10 @@ This is his portfolio. The pages are drawn by script; the files below hold the s
 
 - [Home](https://brazdepina.com/): who he is, selected work
 - [Work](https://brazdepina.com/?s=work): every case and piece
+  - [AI](https://brazdepina.com/?s=work/ai): Made with AI or for it: an agent studio, tools built by directing agents, and devices for Copilot.
+  - [Product](https://brazdepina.com/?s=work/product): Apps, tools and sites, designed and built.
+  - [Brand](https://brazdepina.com/?s=work/brand): Identities, a book, packaging, campaigns and events.
+  - [3D and motion](https://brazdepina.com/?s=work/3d): Objects modelled, lit and animated, and the films made of them.
 - [Articles](https://brazdepina.com/?s=articles): 10 pieces on design, leadership and working with AI
 - [About](https://brazdepina.com/?s=about): experience and how he works
 
