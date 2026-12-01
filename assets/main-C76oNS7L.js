@@ -446,8 +446,9 @@ function itemHtml({ kind, sec: run, tile: t, piece: p, media: md, fig }: Item): 
 }
 
 /** The kinds of work as buttons, each with how many pieces it holds, and All at the end (the island's and Work's). */
-function kindButtons(cls: string): string {
-  const one = (id: string, label: string, n: number, i: number) => \`<button class="\${cls}" type="button" data-wkind="\${id}" aria-pressed="false" style="--i:\${i}"><span class="l">\${esc(label)}</span><span class="n">\${n}</span></button>\`;
+function kindButtons(cls: string, slot = false): string {
+  // (the island's card holds each row's words in a slot of their own, .ik-r, which they come down into: setKinds)
+  const one = (id: string, label: string, n: number, i: number) => \`<button class="\${cls}" type="button" data-wkind="\${id}" aria-pressed="false" style="--i:\${i}">\${slot ? '<span class="ik-r">' : ''}<span class="l">\${esc(label)}</span><span class="n">\${n}</span>\${slot ? '</span>' : ''}</button>\`;
   return KINDS.map((k, i) => one(k.id, k.label, k.set.size, i)).join('') + one('', 'All', HUNG_ALL, KINDS.length);
 }
 /** Work: its title, then one run: the cases, with the studies and films among them, each over its text. */
@@ -3970,8 +3971,8 @@ isleK.className = 'isle-k';
 isleK.id = 'isle-k';
 isleK.setAttribute('role', 'group');
 isleK.setAttribute('aria-label', 'Kinds of work');
-isleK.innerHTML = \`<div class="ik-in">\${kindButtons('isle-it ik')}</div>\`;
-const isleKIn = isleK.firstElementChild as HTMLElement;
+isleK.innerHTML = \`<span class="ik-g" aria-hidden="true"></span><div class="ik-in">\${kindButtons('isle-it ik', true)}</div>\`;
+const isleKG = isleK.firstElementChild as HTMLElement;
 isle.appendChild(isleK);
 const workBtn = isleGo.querySelector<HTMLElement>('[data-go="work"]')!;
 workBtn.setAttribute('aria-controls', 'isle-k');
@@ -3985,59 +3986,105 @@ function setKinds(on: boolean): void {
   if (on === isle.hasAttribute('data-kinds')) return;
   if (on) isle.style.setProperty('--kx', \`\${(isleGo.parentElement as HTMLElement).offsetLeft + workBtn.offsetLeft - 3}px\`);
   markKinds();
+  morphKinds(on); // (first: the rows' times are set before the attribute starts their words moving)
   isle.toggleAttribute('data-kinds', on);
   workBtn.setAttribute('aria-expanded', String(on));
-  morphKinds(on);
 }
 /** The card is one shape that changes (Braz, 2026-12-01: "o colapsável desse menu expansível tinha que ser melhor, você
     basicamente está mascarando o menu, eu queria que ele diminuísse de tamanho de forma magnífica, vai encolhendo até
-    virar uma pílula, some… cada motion da barra… feita de forma cuidadosa, pensada e com propósito"). Its ground is
-    the shape itself, never a mask drawn over a card standing still: opened, a pill as wide as Work's word comes out
-    from under the island, drops into the gutter and grows to the card on the island's spring, its words coming down
-    into their rows after it; shut, the card draws in on every side and rounds its corners until it is that pill again,
-    its words going up with it, and the pill goes back up under the island's ground, which covers it (the card stands
-    under the island's ground: z-index). Everything moves on the one axis between the card and Work. A movement under
-    way is taken over from where it stands. */
+    virar uma pílula, some… cada motion da barra… feita de forma cuidadosa, pensada e com propósito"; and the same day
+    again: "tem uns bugs rolando… tá meio socadinho a animação disso").
+    Its ground (.ik-g) is a box of its own that holds nothing, moved frame by frame on the island's two curves
+    (springAt, settleAt: --spring and --settle), each edge on its own stretch of the time. Opened, a pill over Work's
+    middle drops out from under the island's ground (the card stands under it: z-index), widens to a bar as wide as
+    the card, and its foot unrolls down to the card's height, past it on the spring and back. Shut, the foot rolls up
+    to the bar, the bar draws in to the pill, and the pill goes up under the island. Each row's words ride that foot
+    in a slot of their own (.ik-r, cut by the row's corners): down into their row as the foot crosses it, back up as it
+    rolls up; so no word is ever cut by the shape, and the shape is never empty where it has room for one. A movement
+    under way is taken over from where the shape stands.
+    (Until the second word of that day the card was one box cut by an animated clip-path with its words moving
+    inside it: Chrome draws such a cut as a mask of its own, the words moving in layers of theirs could be left under
+    a mask that no longer matched, an empty card of ink; the cut also sat still in the gutter as a dash, stopped dead
+    where the spring would have carried it past the box, and passed through the words, cutting them in half. The
+    ground and the words both move by layout now, the box and \`top\`, so every engine draws them in the same frame.) */
+type KBox = { t: number; b: number; l: number; r: number; rad: number };
+const SPRING_PTS = (() => {
+  const m = /^linear\\((.*)\\)$/.exec(getComputedStyle(document.documentElement).getPropertyValue('--spring').trim());
+  const p = m ? m[1].split(',').map((s) => parseFloat(s)) : [];
+  return p.length > 2 && p.every(Number.isFinite) ? p : null;
+})();
+const settleAt = (() => {
+  const m = /cubic-bezier\\(([^)]+)\\)/.exec(getComputedStyle(document.documentElement).getPropertyValue('--settle'));
+  const [x1, y1, x2, y2] = m ? m[1].split(',').map((s) => parseFloat(s)) : [0.32, 0.72, 0, 1];
+  const X = (s: number) => 3 * (1 - s) * (1 - s) * s * x1 + 3 * (1 - s) * s * s * x2 + s * s * s, Y = (s: number) => 3 * (1 - s) * (1 - s) * s * y1 + 3 * (1 - s) * s * s * y2 + s * s * s;
+  return (t: number) => { if (t <= 0) return 0; if (t >= 1) return 1; let a = 0, b = 1; for (let i = 0; i < 22; i++) { const h = (a + b) / 2; if (X(h) < t) a = h; else b = h; } return Y((a + b) / 2); };
+})();
+function springAt(t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  if (!SPRING_PTS) return settleAt(t);
+  const n = SPRING_PTS.length - 1, f = t * n, i = Math.floor(f);
+  return SPRING_PTS[i] + (SPRING_PTS[i + 1] - SPRING_PTS[i]) * (f - i);
+}
 function morphKinds(on: boolean): void {
-  const el = isleK, inner = isleKIn;
-  if (isReduced()) { el.style.clipPath = ''; el.style.translate = ''; inner.style.transform = ''; el.toggleAttribute('data-shown', on); return; }
-  // where it stands now, if it is moving
-  const cs = getComputedStyle(el), csIn = getComputedStyle(inner), moving = el.getAnimations().length > 0;
-  const nowClip = moving ? cs.clipPath : '', nowY = moving ? cs.translate : '', nowIn = moving ? csIn.transform : '';
-  el.getAnimations().forEach((a) => a.cancel()); inner.getAnimations().forEach((a) => a.cancel());
+  const el = isleK, g = isleKG, rows = [...el.querySelectorAll<HTMLElement>('.ik')], ins = rows.map((r) => r.firstElementChild as HTMLElement);
+  const stop = () => [g, ...ins].forEach((x) => x.getAnimations().forEach((a) => a.cancel()));
+  if (isReduced()) { stop(); el.toggleAttribute('data-shown', on); return; }
+  // where the shape stands now, if it is moving (read before it is let go)
+  const cs = getComputedStyle(g), was = g.getAnimations().length ? [cs.top, cs.left, cs.width, cs.height, cs.borderTopLeftRadius].map((v) => parseFloat(v)) : null;
+  stop();
   el.setAttribute('data-shown', '');
+  // the card's box, in its own pixels (under the island's scale)
   const W = el.offsetWidth, H = el.offsetHeight, ww = workBtn.offsetWidth;
-  const pw = Math.max(26, Math.round(ww * 0.62)), ph = 6, px = Math.round(3 + (ww - pw) / 2);
-  const pill = \`inset(0px \${W - px - pw}px \${H - ph}px \${px}px round \${ph / 2}px)\`, full = 'inset(0px 0px 0px 0px round 10px)';
-  // (while it is a pill its words stand above it, out of its shape: the pill is ink alone)
-  const under = '0px -16px', at = '0px 0px', small = \`translateY(-\${Math.round(H * 0.45)}px) scale(0.9)\`;
-  inner.style.transformOrigin = \`\${px + pw / 2}px 0px\`;
-  const settle = 'cubic-bezier(0.32, 0.72, 0, 1)', drop = 'cubic-bezier(0.2, 0, 0, 1)', rise = 'cubic-bezier(0.5, 0, 0.75, 0)';
-  if (on) {
-    const a = el.animate([
-      { clipPath: nowClip || pill, translate: nowY || under, easing: drop },
-      { clipPath: pill, translate: at, offset: nowClip ? 0 : 0.2, easing: SPRING_EASE },
-      { clipPath: full, translate: at },
-    ], { duration: nowClip ? 600 : 760 });
-    inner.animate([
-      { transform: nowIn && nowIn !== 'none' ? nowIn : small, easing: drop },
-      { transform: small, offset: nowClip ? 0 : 0.2, easing: SPRING_EASE },
-      { transform: 'none' },
-    ], { duration: nowClip ? 600 : 760 });
-    a.finished.then(() => { el.style.clipPath = ''; el.style.translate = ''; }, () => undefined);
-    return;
+  const R = parseFloat(getComputedStyle(isle).getPropertyValue('--r')) || 10;
+  // the pill: over Work's middle, under the island's ground, clear of the gutter
+  const ph = 12, pw = Math.max(28, Math.round(ww * 0.66)), c = 3 + ww / 2;
+  const pill: KBox = { t: -(6 + ph + 3), b: -(6 + 3), l: c - pw / 2, r: c + pw / 2, rad: ph / 2 };
+  const card: KBox = { t: 0, b: H, l: 0, r: W, rad: R };
+  const from: KBox = was && was.every(Number.isFinite) ? { t: was[0], l: was[1], r: was[1] + was[2], b: was[0] + was[3], rad: was[4] } : on ? pill : card;
+  const to = on ? card : pill;
+  const curve = on ? springAt : settleAt;
+  const span = (a: number, len: number) => (ms: number) => curve((ms - a) / len);
+  const h0 = from.b - from.t, h1 = to.b - to.t, w0 = from.r - from.l, w1 = to.r - to.l, c0 = (from.l + from.r) / 2, c1 = (to.l + to.r) / 2;
+  const shape = (yP: (ms: number) => number, wP: (ms: number) => number, hP: (ms: number) => number) => (ms: number): KBox => {
+    const t = from.t + (to.t - from.t) * yP(ms), h = h0 + (h1 - h0) * hP(ms), w = w0 + (w1 - w0) * wP(ms), cx = c0 + (c1 - c0) * wP(ms);
+    return { t, b: t + h, l: cx - w / 2, r: cx + w / 2, rad: from.rad + (to.rad - from.rad) * (on ? wP(ms) : hP(ms)) };
+  };
+  // the edges' stretches (ms): opened, the drop, the width, the foot; shut, the foot, then the width once the rows are
+  // empty, then the rise
+  let D: number, at: (ms: number) => KBox;
+  if (on) { D = 680; at = shape(span(0, 260), span(10, 200), span(100, 580)); }
+  else {
+    const LH = 220, LW = 200, LY = 180;
+    let tw = 0;
+    while (tw < LH && settleAt(tw / LH) < 0.985) tw += 4;
+    const ty = tw + LW * 0.5;
+    D = ty + LY; at = shape(span(ty, LY), span(tw, LW), span(0, LH));
   }
-  const a = el.animate([
-    { clipPath: nowClip || full, translate: nowY || at, easing: settle },
-    { clipPath: pill, translate: at, offset: 0.68, easing: rise },
-    { clipPath: pill, translate: under },
-  ], { duration: 520 });
-  inner.animate([
-    { transform: nowIn && nowIn !== 'none' ? nowIn : 'none', easing: settle },
-    { transform: small, offset: 0.68 },
-    { transform: small },
-  ], { duration: 520 });
-  a.finished.then(() => { if (!isle.hasAttribute('data-kinds')) el.removeAttribute('data-shown'); }, () => undefined);
+  // a row's words stand with their foot on the shape's, less a margin (G) that closes as the card comes to its height:
+  // at the bar no row has any of its words out, so the bar narrows and widens empty
+  const G = ph + 3, slots = rows.map((row) => ({ top: row.offsetTop, h: row.offsetHeight }));
+  const shown = (k: KBox, s: { top: number; h: number }) => {
+    const p = Math.min(1, Math.max(0, (k.b - k.t - ph) / Math.max(1, H - ph)));
+    return Math.min(1, Math.max(0, (k.b - G * (1 - p) - s.top) / s.h));
+  };
+  // (sampled every 8 ms, and each row also at the very moments its words begin and end crossing: drawn straight
+  // between samples, a turn missed between two of them would set the words a few pixels past a foot moving fast)
+  const N = Math.round(D / 8), frames: Keyframe[] = [], grid = Array.from({ length: N + 1 }, (_, i) => (i / N) * D);
+  for (const ms of grid) {
+    const k = at(ms);
+    frames.push({ top: \`\${num(k.t)}px\`, left: \`\${num(k.l)}px\`, width: \`\${num(k.r - k.l)}px\`, height: \`\${num(k.b - k.t)}px\`, borderRadius: \`\${num(k.rad)}px\` });
+  }
+  const words = slots.map((s) => {
+    const turns: number[] = [];
+    let prev = shown(at(0), s);
+    for (let ms = 0.5; ms <= D; ms += 0.5) { const v = shown(at(ms), s); if ((v > 0) !== (prev > 0) || (v < 1) !== (prev < 1)) turns.push(ms); prev = v; }
+    return [...new Set([...grid, ...turns])].sort((x, y) => x - y).map((ms): Keyframe => ({ offset: ms / D, top: \`\${num((shown(at(ms), s) - 1) * 100)}%\` }));
+  });
+  const fill: FillMode = on ? 'none' : 'forwards';
+  const a = g.animate(frames, { duration: D, easing: 'linear', fill });
+  ins.forEach((x, j) => x.animate(words[j], { duration: D, easing: 'linear', fill }));
+  if (!on) a.finished.then(() => { if (!isle.hasAttribute('data-kinds')) { el.removeAttribute('data-shown'); stop(); } }, () => undefined);
 }
 const kindsLater = (on: boolean, ms: number) => { clearTimeout(kindsTimer); kindsTimer = window.setTimeout(() => setKinds(on), ms); };
 workBtn.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') kindsLater(true, 60); });
