@@ -281,7 +281,8 @@ export const story = {
     // (Monetization Deck in Microsoft's place when Microsoft stopped being a case, 2026-11-27: the work he does now)
     // (five since 2026-11-28, the Monetization Deck out: Braz, "selected work, tire o monetization deck, deixar só 5")
     label: 'Selected work', line: 'Five cases.', all: 'See all work',
-    keys: ['dos', 'uber/rebrand', 'kuroko', 'dotetsu', 'uber/beacon'],
+    // (KUROKO first, DOS one down, 2026-11-30: "kuroko pode meio q ser o projeto principal, descendo DOS em um")
+    keys: ['kuroko', 'dos', 'uber/rebrand', 'dotetsu', 'uber/beacon'],
     names: { 'uber/rebrand': 'Uber Rebrand' } as Record<string, string>,
     // \`covers\`: the picture a case stands by here where it is not the one Work shows (DOS: his sofa mockup here, the
     // engine's fields on Work and in the reel; Braz, 2026-11-26)

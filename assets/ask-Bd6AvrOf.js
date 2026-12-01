@@ -308,6 +308,9 @@ const exact = (q: Q, list: string[]) => exact0(q, list) || !!q.alt?.some((a) => 
 /** One of these words or phrases is in the question (a word past four letters may be one letter off). */
 const any0 = (q: Q, list: string[]) => list.some((x) => (x.includes(' ') ? phrase(q, x) : q.ws.some((w) => near(w, x) || (x.length > 3 && stem(w) === stem(x)))));
 const any = (q: Q, list: string[]) => any0(q, list) || !!q.alt?.some((a) => any0(a, list));
+/** Words that put a question in the present, and words that ask for a job: together, a question about him today. */
+const NOW_WORDS = ['now', 'right now', 'current', 'currently', 'today', 'these days', 'nowadays', 'at the moment', 'presently', 'at present', 'agora', 'atual', 'atualmente', 'hoje', 'hoje em dia', 'no momento', 'nos dias de hoje'];
+const JOB_WORDS = ['role', 'roles', 'job', 'position', 'title', 'occupation', 'employer', 'cargo', 'funcao', 'emprego', 'profissao', 'ocupacao', 'what does he do', 'what is he doing', 'whats he doing', 'what he does', 'where does he work', 'where is he working', 'who does he work for', 'o que ele faz', 'o que ele esta fazendo', 'onde ele trabalha', 'onde trabalha', 'pra quem ele trabalha', 'para quem ele trabalha'];
 /** Every name in the question, longest first, none inside another. */
 function names<T>(q: Q, table: Array<[string, T]>): Array<{ v: T; at: number; len: number }> {
   const hits: Array<{ v: T; at: number; len: number }> = [];
@@ -558,7 +561,7 @@ function saidOn(terms: string[]): Array<[Said, number]> {
 
 const PERSONAS: Row[] = [
   { t: 'I’m hiring', d: 'Roles, years, scope, how to reach him', act: { k: 'persona', p: 'recruiter' } },
-  { t: 'I direct art', d: 'The work first: identity, type, motion, 3D', act: { k: 'persona', p: 'director' } },
+  { t: 'I direct art', d: 'Identity, type, motion, product, 3D', act: { k: 'persona', p: 'director' } },
   { t: 'Just looking', d: 'Ask anything, or let me pick', act: { k: 'persona', p: 'visitor' } },
 ];
 /** What is offered to ask, by who is asking. */
@@ -914,7 +917,7 @@ function answer(raw: string, st: AskState): Reply {
 
   // ── Who is asking
   const asRecruiter = any(q, ['recruiter', 'recruiting', 'hiring', 'headhunter', 'talent', 'hr', 'recrutador', 'recrutadora', 'recrutamento', 'contratando', 'vaga', 'rh', 'hiring manager']) && !any(q, ['art director', 'diretor de arte']) && !/ (is he|does he|is his|ele ta|ele esta|com ele|do time dele) /.test(q.f);
-  const asDirector = any(q, ['art director', 'creative director', 'diretor de arte', 'diretora de arte', 'diretor criativo', 'design director', 'design lead', 'i m a designer', 'sou designer']);
+  const asDirector = any(q, ['art director', 'creative director', 'diretor de arte', 'diretora de arte', 'diretor criativo', 'design director', 'design lead', 'i m a designer', 'sou designer', 'i direct art', 'direct art', 'dirijo arte', 'faco direcao de arte']);
   if (/ (i m|im|i am|we re|were|we are|sou|somos|eu sou) /.test(q.f) || q.ws.length <= 3) {
     const long = q.terms.length > 3 || q.ws.length > 8;
     if (asDirector && !long) return persona('director', st);
@@ -1369,7 +1372,11 @@ function answer(raw: string, st: AskState): Reply {
   }
 
   // ── A field of the thing in hand: when, his role, with whom, what it changed, why, how, with what, its parts
-  const subj: Focus | undefined = part && !appPart ? { k: 'part', ...part } : ids.length ? { k: 'case', id: ids[0] } : app !== undefined ? { k: 'app', g: app } : study ? { k: 'study', key: study } : placeJ !== undefined && !kinds.length && !years.length ? { k: 'place', i: placeJ } : held;
+  // (his role or his job today, asked with nothing named, is about him now and never the thing in hand: with Uber
+  //  Rebrand 2018 in hand, "what is his role now?" answered the case's role, and the site said he worked at Uber;
+  //  Braz, 2026-11-30: "do nada, o site falou que eu trabalho no uber")
+  const nowHim = !ids.length && !part && app === undefined && !study && placeJ === undefined && any(q, NOW_WORDS) && any(q, JOB_WORDS);
+  const subj: Focus | undefined = part && !appPart ? { k: 'part', ...part } : ids.length ? { k: 'case', id: ids[0] } : app !== undefined ? { k: 'app', g: app } : study ? { k: 'study', key: study } : placeJ !== undefined && !kinds.length && !years.length ? { k: 'place', i: placeJ } : nowHim ? undefined : held;
   if (subj && (subj.k === 'case' || subj.k === 'part')) {
     const id = subj.id, sec = subj.k === 'part' ? subj.sec : undefined, name = sec ? \`“\${partOf(id, sec)!.title}”, in \${cases[id].name}\` : cases[id].name;
     const back = sec ? partRow(id, sec) : caseRow(id, p);
@@ -2066,8 +2073,8 @@ const sum = (s: string): number | null => {
 function persona(to: Persona, st: AskState): Reply {
   st.persona = to;
   const pt = st.lang === 'pt';
-  const say = to === 'recruiter' ? (pt ? \`Então, fatos primeiro. \${story.role}, em \${story.place}; vinte anos de design, desde 2005. Pergunta sobre cargos, empresas, escopo, ou como falar com ele.\` : \`Facts first, then. \${story.role}, in \${story.place}; twenty years of design, from 2005. Ask about roles, companies, scope, or how to reach him.\`)
-    : to === 'director' ? (pt ? 'Então, o trabalho primeiro. Identidade, tipo, motion, produto, 3D: pede qualquer um, ou abre um case.' : 'The work first, then. Identity, type, motion, product, 3D: ask for any of it, or open a case.')
+  const say = to === 'recruiter' ? (pt ? \`\${story.role}, em \${story.place}; vinte anos de design, desde 2005. Pergunta sobre cargos, empresas, escopo, ou como falar com ele.\` : \`\${story.role}, in \${story.place}; twenty years of design, from 2005. Ask about roles, companies, scope, or how to reach him.\`)
+    : to === 'director' ? (pt ? 'Então você vai querer ver o trabalho: identidade, tipografia, motion, produto, 3D. Pede qualquer um, ou abre um case.' : 'Then you’ll want the work itself: identity, type, motion, product, 3D. Ask for any of it, or open a case.')
     : pt ? 'Fica à vontade. Pergunta qualquer coisa, ou deixa eu escolher.' : 'Look around. Ask for anything, or let me pick.';
   return { say, persona: to, rows: (pt ? SUGGEST_PT : SUGGEST)[to].map((x) => ask(x)) };
 }

@@ -20,9 +20,9 @@ This is his portfolio. The pages are drawn by script; the files below hold the s
 
 ## Selected work
 
+- [KUROKO 01](https://brazdepina.com/?s=kuroko): A studio of AI agents I designed: one director and nineteen specialists that design and build apps inside VS Code.
 - [DOS](https://brazdepina.com/?s=dos): A reading app that plans a book by its chapters and draws a poster for each, built with AI agents.
 - [Uber Rebrand](https://brazdepina.com/?s=uber/rebrand): I joined Uber as its 2018 rebrand began, and stress-tested the new identity before launch.
-- [KUROKO 01](https://brazdepina.com/?s=kuroko): A studio of AI agents I designed: one director and nineteen specialists that design and build apps inside VS Code.
 - [Dotetsu](https://brazdepina.com/?s=dotetsu): I built my own 3D tool for the part I care about, the surface. It sits between model and render.
 - [Uber Beacon](https://brazdepina.com/?s=uber/beacon): The brand of the new Uber Beacon: its light, its type, its box and its launch.
 

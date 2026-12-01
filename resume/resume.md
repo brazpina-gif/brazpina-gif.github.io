@@ -60,9 +60,9 @@ I co-founded the studio and led it as creative director. We launched more than a
 
 ## Selected work
 
+- **KUROKO 01** (2026). A studio of AI agents I designed: one director and nineteen specialists that design and build apps inside VS Code. Role: Concept, design, direction. https://brazdepina.com/?s=kuroko
 - **DOS** (2026). A reading app that plans a book by its chapters and draws a poster for each, built with AI agents. Role: Concept, product design, direction. https://brazdepina.com/?s=dos
 - **Uber Rebrand** (2018). I joined Uber as its 2018 rebrand began, and stress-tested the new identity before launch. Role: Senior Brand Designer on the Brand Experience team, working with Wolff Olins and MCKL. https://brazdepina.com/?s=uber/rebrand
-- **KUROKO 01** (2026). A studio of AI agents I designed: one director and nineteen specialists that design and build apps inside VS Code. Role: Concept, design, direction. https://brazdepina.com/?s=kuroko
 - **Dotetsu** (2026). I built my own 3D tool for the part I care about, the surface. It sits between model and render. Role: Concept, design, CAD, direction. https://brazdepina.com/?s=dotetsu
 - **Uber Beacon** (2020). The brand of the new Uber Beacon: its light, its type, its box and its launch. Role: Design direction, the pixel type, the packaging and the renders. https://brazdepina.com/?s=uber/beacon
 
