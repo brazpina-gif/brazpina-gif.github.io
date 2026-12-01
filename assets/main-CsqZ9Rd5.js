@@ -982,7 +982,8 @@ function layoutHome(): void {
   const seat = (w: number) => w >= W ? W : Math.max(4 * G.cu, Math.min(w, W - G.cu));
   let ws = W, cueH = under(ws);
   if (!compact) for (let k = 0; k < 2; k++) { ws = seat((G.rows * G.ru - 2 * G.g - cueH) * REEL_A); cueH = under(ws); }
-  const fr = rowsOf(ws / REEL_A + G.g + cueH + air);
+  // (on a phone the row of paper after it is the air: its rows are two lines, 2026-11-30)
+  const fr = rowsOf(ws / REEL_A + G.g + cueH + (compact ? 0 : air));
   // The line to ask on stands on the reel, on the sentence's columns: a row of paper at least after the sentence,
   // the line at the foot of its rows; an answer, when there is one, under it; then the reel.
   const askEl = $('.hc-ask', homeGrid), ansEl = $('.hc-ans', homeGrid), ansIn = $('.ak-out', ansEl);
@@ -1011,6 +1012,22 @@ function layoutHome(): void {
   // (Under the fold means under the window's foot, the sheet's padding below its last whole row: a film that ended
   // on that row left the first line of its cue in the foot, cut by the window. Found at 412 × 915, 414 × 896 and
   // 430 × 932 on 2026-11-28; there the film now stands a row lower, the fold on it, as on the other phones.)
+  // A phone: the sentence, the film and its cue whole on the first screen with no band of paper between them (Braz,
+  // 2026-11-30: "algumas partes extras de espaço em branco, na home mesmo"; until then the film stood at the screen's
+  // foot wherever its cue did not fit, a hundred pixels of paper over it at 390 × 664, what Safari leaves an iPhone
+  // with its bars). The film never stands closer to the role than a line: where the sentence fills its rows to the
+  // last, a row of paper comes between. Where the screen is a few lines short of all that, the sentence gives up a
+  // little of its size, never under five sixths of it; shorter still, the film stands at the foot as before.
+  if (compact && !say.hasAttribute('data-read')) {
+    const cs = getComputedStyle(sayP), fs0 = parseFloat(cs.fontSize), lh0 = parseFloat(cs.lineHeight) || fs0, was = [sayP.style.fontSize, sayP.style.lineHeight];
+    let fit = false;
+    for (let k = 1; k >= 0.83 && !fit; k -= 0.02) {
+      if (k < 1) { sayP.style.fontSize = \`\${(fs0 * k).toFixed(2)}px\`; sayP.style.lineHeight = \`\${(lh0 * k).toFixed(2)}px\`; }
+      const r = block(say, 1, 1, cols, sayIn), air1 = r * G.ru - G.g - sayIn.getBoundingClientRect().height < 0.75 * G.lh ? 1 : 0;
+      if (r + air1 + fr <= G.rows) { fit = true; sayR = r; a0 = r + 1 + air1; r0 = a0 + askR; }
+    }
+    if (!fit) { [sayP.style.fontSize, sayP.style.lineHeight] = was; sayR = block(say, 1, 1, cols, sayIn); }
+  }
   if (compact && r0 - 1 + fr > G.rows) {
     const foot = parseFloat(getComputedStyle(homePan).paddingBottom) || 0;
     const at = Math.ceil(G.rows + 1 - (ws / REEL_A + 2 * G.g - foot + 1) / G.ru);
@@ -1942,7 +1959,7 @@ function layoutCase(id: CaseId): void {
     // A phone: the desk's template on one column. Every part takes the sheet's whole width, one under another, set in
     // pixels: three lines of paper between two things, two under a title, and a section's rule six lines under what
     // came before it. Only the picture a case opens on leaves the sheet, for the window's edges.
-    const W = cols * cu - g, GAP = 3 * lh, SEC = 6 * lh, NEXT = 2 * lh;
+    const W = cols * cu - g, GAP = 2 * lh, SEC = 4 * lh, NEXT = 1.5 * lh;
     // The story's measure, as on a desk. Where the sheet holds two columns of forty letters or more (a tablet upright,
     // a low window) a story stands whole, in columns: as many as it fills four lines deep, up to four, or three lines
     // deep in no more than cross the sheet (\`kfill\`: a column may run to eighty-two letters to reach the sheet's
@@ -3301,8 +3318,17 @@ function fitPicks(row: number, cols: number): number {
   const kb = Math.max(...caps.map((el) => linesAt(el, factW)));
   const top = rest + G.lh / 2;
   let ku = Math.max(...caps.map((el) => linesAt(el, W - x0)));
-  const hu = as.map((a) => Math.min((W - x0) / a, most(top, ku)));
-  ku = Math.max(...caps.map((el, i) => linesAt(el, hu[i] * as[i])));
+  let hu = as.map((a) => Math.min((W - x0) / a, most(top, ku)));
+  // (a picture made narrower by the sheet's height gives its case's line less width, which may take a line more:
+  // the picture then gives that line up too, or the last name's picture left the frame; found at 320 × 568, 2026-11-30)
+  // (its line is as wide as its picture, never under three fifths of the columns: a small picture would squeeze it
+  // into more lines, which would make the picture smaller again)
+  const lineW = (i: number) => Math.max(hu[i] * as[i], 0.6 * (W - x0));
+  for (let it = 0; it < 3; it++) {
+    const k2 = Math.max(...caps.map((el, i) => linesAt(el, lineW(i))));
+    if (k2 === ku) break;
+    ku = k2; hu = as.map((a) => Math.min((W - x0) / a, most(top, ku)));
+  }
   // Beside the list: on a low window, where the names stand a line each under the head and the picture has the
   // sheet's height from the first name down, clear of the longest name; all of them to one height.
   let hs = 0, ks = 1;
@@ -3320,7 +3346,7 @@ function fitPicks(row: number, cols: number): number {
   const r0 = list ? r1 : ends.map((x) => ({ x, y: 0, h: capH }));
   pickEls.forEach((el, i) => {
     Object.assign($('.t-img', el).style, { width: \`\${r1[i].h * as[i]}px\`, height: \`\${r1[i].h}px\`, clipPath: '', visibility: '' });
-    caps[i].style.width = \`\${side ? factW : r1[i].h * as[i]}px\`;
+    caps[i].style.width = \`\${side ? factW : under ? lineW(i) : r1[i].h * as[i]}px\`;
     // a name read as text runs to its picture's place where that opens beside it (beside the list, any of them),
     // to the margin where it opens under it
     names[i].style.setProperty('--pick-w', \`\${Math.max(G.cu, (under ? W : list ? Math.min(...r1.map((b) => b.x)) - G.g : r1[i].x - G.g) - x0)}px\`);
