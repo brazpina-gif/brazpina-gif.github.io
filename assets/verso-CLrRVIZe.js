@@ -176,12 +176,13 @@ export function openVerso(host: VersoHost): Verso {
   const roms = el.querySelector<HTMLElement>('.vs-roms')!, space = el.querySelector<HTMLElement>('.vs-space')!, srNav = el.querySelector<HTMLElement>('.vs-sr')!;
   const probe = el.querySelector<HTMLElement>('.vs-probe')!, readout = probe.querySelector<HTMLCanvasElement>('.vr')!;
   /** The probe's label: a strip of dots, paper on ink, as a screen's would be. */
-  let readText = '';
+  let readText = '', readW = 0, readH = 0;
   const label = (t: string, max = 72) => {
     if (t === readText) return;
     readText = t;
     const text = t.length > max ? \`\${t.slice(0, max - 1)}…\` : t, dpr = Math.min(2, devicePixelRatio || 1), dot = dpr >= 2 ? 1.5 : 2;
     const cols = dotsWide(text) + 6, rows = 11, d = new Dots(cols, rows);
+    readW = cols * dot; readH = rows * dot;
     d.text(text, 3, 2);
     readout.width = Math.round(cols * dot * dpr); readout.height = Math.round(rows * dot * dpr);
     readout.style.width = \`\${cols * dot}px\`; readout.style.height = \`\${rows * dot}px\`;
@@ -1139,9 +1140,13 @@ export function openVerso(host: VersoHost): Verso {
       return;
     }
     const v = verb(overCtl, overPart), recent = performance.now() - saidAt < 1600 ? said : '';
-    label(\`X \${String(Math.round(pointer.x)).padStart(4, '0')} Y \${String(Math.round(wy)).padStart(5, '0')}\${ch ? \` · \${ch.name.toUpperCase()}\` : ''}\${what ? \` · \${what}\` : ''}\${recent ? \` · \${recent}\` : v ? \` · \${v}\` : ''}\`);
-    probe.style.setProperty('--px', \`\${pointer.x}px\`); probe.style.setProperty('--py', \`\${pointer.y}px\`);
-    probe.toggleAttribute('data-flip', pointer.x > innerWidth - 460);
+    // (the strip stays whole in the window, 2026-12-02: as long as the window has room for, beside the hand on the side
+    //  with room, under it or over it near the foot, never past an edge: at 810 it ran off the left, at 1440 off the right)
+    const dot = Math.min(2, devicePixelRatio || 1) >= 2 ? 1.5 : 2, room = Math.floor((innerWidth - 16) / (6 * dot)) - 1;
+    label(\`X \${String(Math.round(pointer.x)).padStart(4, '0')} Y \${String(Math.round(wy)).padStart(5, '0')}\${ch ? \` · \${ch.name.toUpperCase()}\` : ''}\${what ? \` · \${what}\` : ''}\${recent ? \` · \${recent}\` : v ? \` · \${v}\` : ''}\`, Math.min(72, room));
+    const lx = pointer.x > innerWidth - 460 ? pointer.x - 12 - readW : pointer.x + 30;
+    probe.style.setProperty('--px', \`\${Math.round(Math.max(8, Math.min(innerWidth - readW - 8, lx)))}px\`);
+    probe.style.setProperty('--py', \`\${Math.round(pointer.y + 40 + readH > innerHeight - 8 ? pointer.y - 16 - readH : pointer.y + 40)}px\`);
     el.dataset.hand = pose();
   };
   const tell = (s: string) => { if (!s) return; said = s.toUpperCase(); saidAt = performance.now(); read(); };
@@ -1278,7 +1283,8 @@ export function openVerso(host: VersoHost): Verso {
     else { const p = partAt(e.target); if (p) press(p); }
     read();
   };
-  const onLeave = (e: PointerEvent) => { if (e.pointerType === 'touch') return; pointer = null; light(null, null); };
+  // (the hand gone off the window takes its strip with it: it hung where the hand had last been)
+  const onLeave = (e: PointerEvent) => { if (e.pointerType === 'touch') return; pointer = null; light(null, null); if (!el.hasAttribute('data-touch')) label(''); };
 
   // ── fingers. A phone or a tablet has no hand to hover with, so the board is worked differently: one finger scrolls
   //    it, always (nothing on it takes a finger that is on its way somewhere); a tap presses what is under it; a finger
