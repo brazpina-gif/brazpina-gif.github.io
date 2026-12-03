@@ -868,9 +868,13 @@ function turn(raw: string, st: AskState): { r: Reply; ag: Ag; raw: string } {
   r ??= answer(raw, st);
   return { r, ag, raw };
 }
+/** Where the last answer came from, for the log of questions (asklog.ts): 'miss' where nothing on the site answered
+    it and the talk turned it back, '' otherwise (the rest is read off the answer itself). */
+export const SOURCE: { v: '' | 'miss' } = { v: '' };
 export function reply(raw: string, st: AskState): Reply {
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0, raw0 = raw.trim();
   SEEN.read = 0;
+  SOURCE.v = '';
   // the mind first (askmind.ts): what the question asks of the conversation, of several things at once, or of the
   // answer's own shape; then the engine, for what is one plain question
   const W = world(), th: Thought = think(raw, st, W);
@@ -1701,7 +1705,10 @@ function answer(raw: string, st: AskState): Reply {
   // ── What he has said on these words, where the question is of him and nothing else answered
   if (aboutHim) { const found = saidOn(q.terms); if (found.length && found[0][1] > 4.2) { const [best] = found[0]; return { say: \`In “\${best.a.title.split(':')[0]}” (\${yearIn(best.a)}): “\${best.s}”\`, rows: [artRow(best.a), ARTICLES] }; } }
   // ── Nothing: said with some play, and a way back (asktalk.ts); of him, that the site does not say
-  return aboutHim ? away(q, kit, null) : offBank() ?? away(q, kit);
+  if (!aboutHim) { const his = offBank(); if (his) return his; }
+  // (said to the log of questions, asklog.ts: nothing on the site answered this one, the list Braz writes answers from)
+  SOURCE.v = 'miss';
+  return aboutHim ? away(q, kit, null) : away(q, kit);
 
   /** Asked of him, or of the site itself, in ways no field of the graph holds: where he is from, what he works with,
       who the credits name, what a thing of the page is called. Read from the site, as everything here is; said in the

@@ -165,6 +165,12 @@ export const site = {
   // Whose it is, in the home's foot beside the clock (Braz, 2026-12-02, after a friend downloaded the whole site:
   // "anything we can do to avoid such a easy way to copy it?"): no lock, a notice; the grounds to have a copy taken down.
   rights: '© 2026 Braz De Pina. All rights reserved.',
+  // Whether what is asked of the search is kept (asklog.ts; Braz, 2026-12-03: "como q faco para o search bar do site ir
+  // aprendendo as interacoes, a busca e ir memorizando salvando… e depois treinamos respostas?", then "vamos fazer
+  // entao"): the question, what kind of answer it had, without a name, an address or a cookie, so that he writes
+  // answers to what it could not. It needs the site on Cloudflare (functions/api/ask.ts, a D1 base): false until the
+  // move, and Ask says what is true either way (askself.ts, \`privacy\` and \`privacyKept\`).
+  asklog: false,
   draft: 'Draft 0.21',
   // What leads out of the page, under About and at the contact. LinkedIn and Behance as given; Instagram as linked from brazdepina.com.
   social: [
