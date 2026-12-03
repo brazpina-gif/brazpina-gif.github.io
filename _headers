@@ -1,0 +1,8 @@
+# Cloudflare Pages' headers (2026-12-02; GitHub Pages ignores this file). The copy at <project>.pages.dev is the same
+# site as brazdepina.com: kept out of search engines, so the domain stays the one page they know.
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+# Vite's files carry their content's hash in their names: they never change, so a browser keeps them.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

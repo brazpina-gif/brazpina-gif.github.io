@@ -608,7 +608,7 @@ function renderHome(): string {
   // muita informação". Experience is on About; the key to the page is gone: "esse KEY, Open, Press e etc não precisa disso".)
   const end = \`<footer class="h-end"><div class="he-in">\` +
     \`<div class="he-foot"><p class="he-mail"><a href="mailto:\${site.email}">\${esc(site.email)}</a></p><p class="hw-links">\${links}</p>\` +
-    \`<p class="he-time">\${esc(story.clock.place)} <time class="he-clock"></time></p></div></div></footer>\`;
+    \`<p class="he-time"><span class="he-c">\${esc(site.rights)}</span><span>\${esc(story.clock.place)} <time class="he-clock"></time></span></p></div></div></footer>\`;
 
   return \`<div class="view home on" data-view="home"><div class="pan h-scroll" data-host="sheet" tabindex="-1"><div class="c-gallery h-grid">\${cover}\${about}\${picks}\${hero}\${stu}\${play}\${closeHtml}\${route}\${end}</div></div></div>\`;
 }

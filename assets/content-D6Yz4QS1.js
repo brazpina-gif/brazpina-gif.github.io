@@ -162,6 +162,9 @@ export const site = {
   // How the site and its words were made (Braz, 2026-11-28: "O site como o texto foram criados com o suporte de IA, mas
   // quero falar isso de uma forma legal, tipo a simbiotic work with AI directed and guided by myself"). Ask says it.
   made: 'The site and its words are a symbiotic work with AI, directed and guided by me.',
+  // Whose it is, in the home's foot beside the clock (Braz, 2026-12-02, after a friend downloaded the whole site:
+  // "anything we can do to avoid such a easy way to copy it?"): no lock, a notice; the grounds to have a copy taken down.
+  rights: '© 2026 Braz De Pina. All rights reserved.',
   draft: 'Draft 0.21',
   // What leads out of the page, under About and at the contact. LinkedIn and Behance as given; Instagram as linked from brazdepina.com.
   social: [
