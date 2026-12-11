@@ -297,6 +297,16 @@ export const story = {
     // engine's fields on Work and in the reel; Braz, 2026-11-26)
     covers: { dos: { kind: 'video', src: 'media/dos/m/sofa.mp4', poster: 'media/dos/m/sofa.jpg', caption: 'DOS in hand: a sprint’s pages, logged', whole: true } } as Record<string, Media>,
   },
+  // Ask, after Selected work (2026-12-11: "mover o campo grande de Ask about Braz and the work para logo depois de
+  // Selected Work, antes de Selected Experiments… depois de passar por DOS, Dotetsu e o rebrand da Uber, já tenho
+  // curiosidades concretas… com duas ou três perguntas clicáveis… e eu daria ao reel o espaço que o campo ocupa hoje").
+  // From 2026-11-22 it stood on the cover, between the sentence and the reel; the island's search stays at the top.
+  // \`qs\`: questions on the cases just passed, in their order there, each one Ask answers from the case's own words
+  // (checked in tools/probes/ask.mjs); in his third person, as the rest of Ask's questions are.
+  ask: {
+    label: 'Ask', line: 'Ask about Braz and the work. Answered from this site.',
+    qs: ['What went wrong first in DOS?', 'What was his role in the Uber Rebrand?', 'How did he build Dotetsu?'],
+  },
   // A sentence of the story set large, in capitals between quotation marks, with whose words they are. It stands after
   // the selected work (Braz, 2026-11-27: "escrever mais coisa depois do selected works, algo mais sobre mim, mais
   // editorial"): a sentence of his on how he leads, from the takeaways of "Vague Leadership Became More Expensive"

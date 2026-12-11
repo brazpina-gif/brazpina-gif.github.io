@@ -546,8 +546,8 @@ function renderHome(): string {
   const cuts = CUTS.map((c, i) => \`<li style="--d:\${c.dur}"><button type="button" data-cut="\${i}" aria-current="false" aria-label="Cut \${i + 1}: \${esc(cutName(c))}, \${esc(c.m.caption)}"><i aria-hidden="true"></i></button></li>\`).join('');
   const cover = \`<header class="hc-say"><div class="hy-in"><p class="say">\${sense(story.say)}</p>\` +
     \`<div class="hy-who"><h1 class="hy-name">\${esc(story.name)}</h1><p>\${esc(story.role)}</p></div></div></header>\` +
-    // the line to ask on, standing on the reel; an answer opens under it (askui.ts, askGrow)
-    \`<div class="hc-ask"></div><div class="hc-ans"></div>\` +
+    // (the line to ask stood here, on the reel, from 2026-11-22 to 2026-12-11: it comes after Selected work now, and the
+    // reel follows the sentence, in the room it leaves)
     \`<section class="hc-reel" aria-label="\${esc(story.reel.label)}"><div class="hr-pin">\` +
     \`<button class="hr-film" type="button" aria-label="\${esc(story.reel.label)}: \${CUTS.length} cuts from the cases. Press to open the case on the screen.">\` +
     \`<video src="\${story.reel.src}" poster="\${story.reel.poster}" muted loop playsinline preload="metadata" aria-hidden="true"></video><span class="s-start hr-play" aria-hidden="true">\${PLAY}<span class="s-l">Play the reel</span></span></button>\` +
@@ -581,6 +581,11 @@ function renderHome(): string {
         \`<span class="hp-x">\${facts.map((f) => \`<span>\${esc(f)}</span>\`).join('')}</span></button></li>\`;
     }).join('') + \`</ol></div></section>\` +
     (story.quote ? quoteHtml('hc-quote', story.quote.text, story.quote.from) : '');
+  // Ask, after Selected work (2026-12-11): its head as the experiments' is set, then the line to ask on, the questions
+  // on the cases just passed and who is asking under it (askui.ts); an answer opens under it (askGrow).
+  const ak = story.ask;
+  const asking = \`<header class="hc-akh"><div class="stu-in"><h2 class="hn-h" id="akh-h"><span class="t">\${esc(ak.label)}</span></h2><div class="stu-line"><p>\${esc(ak.line)}</p></div></div></header>\` +
+    \`<div class="hc-ask" role="group" aria-labelledby="akh-h"></div><div class="hc-ans"></div>\`;
   // A second cover: a case the size of the sheet, its picture drawn in from small as the sheet brings it up (placeHero).
   const hz = story.hero, hc = hz ? cases[hz.key] : undefined;
   const hero = !hz || !hc ? '' : \`<section class="hc-hero" aria-labelledby="hh-n"><div class="hh-stage"><button class="hh-film" type="button" data-tile-open="\${hz.key}" aria-label="\${esc(hc.name)}: open the case">\` +
@@ -610,7 +615,7 @@ function renderHome(): string {
     \`<div class="he-foot"><p class="he-mail"><a href="mailto:\${site.email}">\${esc(site.email)}</a></p><p class="hw-links">\${links}</p>\` +
     \`<p class="he-time"><span class="he-c">\${esc(site.rights)}</span><span>\${esc(story.clock.place)} <time class="he-clock"></time></span></p></div></div></footer>\`;
 
-  return \`<div class="view home on" data-view="home"><div class="pan h-scroll" data-host="sheet" tabindex="-1"><div class="c-gallery h-grid">\${cover}\${about}\${picks}\${hero}\${stu}\${play}\${closeHtml}\${route}\${end}</div></div></div>\`;
+  return \`<div class="view home on" data-view="home"><div class="pan h-scroll" data-host="sheet" tabindex="-1"><div class="c-gallery h-grid">\${cover}\${about}\${picks}\${asking}\${hero}\${stu}\${play}\${closeHtml}\${route}\${end}</div></div></div>\`;
 }
 
 /** A sheet: what a piece is. The card, and the line that holds it to what was pressed. */
@@ -1000,28 +1005,12 @@ function layoutHome(): void {
   if (!compact) for (let k = 0; k < 2; k++) { ws = seat((G.rows * G.ru - 2 * G.g - cueH) * REEL_A); cueH = under(ws); }
   // (on a phone the row of paper after it is the air: its rows are two lines, 2026-11-30)
   const fr = rowsOf(ws / REEL_A + G.g + cueH + (compact ? 0 : air));
-  // The line to ask on stands on the reel, on the sentence's columns: a row of paper at least after the sentence,
-  // the line at the foot of its rows; an answer, when there is one, under it; then the reel.
-  const askEl = $('.hc-ask', homeGrid), ansEl = $('.hc-ans', homeGrid), ansIn = $('.ak-out', ansEl);
-  // Where the open question would not stand whole on the line from the sentence's column (a tablet upright), the line
-  // and what answers it take the sheet from the margin, as on a phone: its + on the line, no gutter being left to
-  // hang it in.
-  // A phone's cover has no line to ask on (Braz, 2026-11-29: "a parte do What would you like to know tá meio
-  // desequilibrando, fica muito pequeno, vamos retirá-la, e esperar que o usuário clique em search"): the search in the
-  // head is the way, and takes the whole head when it is pressed. The reel follows the sentence.
-  const asks = !compact;
-  askEl.style.display = asks ? '' : 'none';
-  let ac = compact ? 1 : 4;
-  askEl.toggleAttribute('data-margin', ac === 1);
-  const askRows = (r: number) => (asks ? block(askEl, r, ac, cols, $('.ak-top', askEl)) : 0);
-  let a0 = asks ? sayR + 2 : sayR + 1, askR = askRows(a0);
-  if (ac > 1) {
-    const i = $('.ak-i', askEl), cs = getComputedStyle(i), pen = document.createElement('canvas').getContext('2d')!;
-    pen.font = \`\${cs.fontWeight} \${cs.fontSize} \${cs.fontFamily}\`;
-    if (pen.measureText(OPEN).width > $('.ak-field', askEl).clientWidth) { ac = 1; askEl.setAttribute('data-margin', ''); askR = askRows(a0); }
-  }
-  // a row less of paper where that row would leave the reel and its cue cut by the first screen's foot
-  if (asks && a0 - 1 + askR + fr > G.rows && a0 - 2 + askR + fr <= G.rows) { a0 -= 1; askR = askRows(a0); }
+  // The reel follows the sentence: a row of paper after it on a desk, on a phone the paper its two-line rows leave.
+  // (From 2026-11-22 to 2026-12-11 the line to ask stood between them, and the reel began under it, near the fold:
+  // "eu daria ao reel o espaço que o campo ocupa hoje… ele é o melhor primeiro convite". The line is after Selected
+  // work now, below.) \`askR\` stays 0: the phone's arithmetic below was written with a line on the reel in mind.
+  const askR = 0;
+  let a0 = compact ? sayR + 1 : sayR + 2;
   let r0 = a0 + askR;
   // On a phone where the reel and its cue cannot both stand on the first screen, the film stands whole at its foot,
   // the line on it, and its cue starts under the fold instead of being cut by it.
@@ -1057,17 +1046,10 @@ function layoutHome(): void {
         sayR = block(say, 1, 1, cols, sayIn);
       }
     }
-    if (at - askR > sayR) { a0 = at - askR; askR = askRows(a0); r0 = a0 + askR; }
+    if (at - askR > sayR) { a0 = at - askR; r0 = a0 + askR; }
   }
-  ansEl.style.display = asks && ansIn.childElementCount ? '' : 'none';
-  // (nothing starts in the foot of the first screen: not an answer, where the line stands at the foot of a small
-  // phone's, nor the reel after an answer that ends on the last whole row. Found with answers of two and three rows,
-  // 2026-11-28)
-  if (asks && ansIn.childElementCount) {
-    if (r0 === G.rows + 1) r0 += 1;
-    r0 += block(ansEl, r0, ac, cols, ansIn);
-    if (r0 === G.rows + 1) r0 += 1;
-  }
+  for (const el of $$<HTMLElement>(HOME_HUNG, homeGrid)) Object.assign(el.style, { marginTop: '', alignSelf: '' });
+  if (!compact && !site.route) { layoutHomeDesk(say, ws, fr, cueH, W, cols, moves, sayP); return; }
   const whole = r0 - 1 + fr <= G.rows;
   put(reelEl, [1, r0, cols, r0 + fr - 1]);
   reelPin.style.height = \`\${fr * G.ru - G.g}px\`;
@@ -1109,6 +1091,31 @@ function layoutHome(): void {
   // Selected work: the cases as lines of capitals, opening one after another while the section stands (fitPicks).
   chRow.work = row;
   row += fitPicks(row, cols) + 1;
+  // Ask (2026-12-11, after Selected work: the visitor has seen the cases and has questions of them). Its head as the
+  // experiments' head is set; then the line on the lead's column, its + hung in the gutter before it, the questions
+  // and who is asking under it; an answer, when there is one, under them.
+  // Where the open question would not stand whole on the line from the lead's column (a tablet upright), the line and
+  // what answers it take the sheet from the margin, as on a phone: its + on the line, no gutter being left to hang it
+  // in. (A phone's cover has had no line since 2026-11-29, "vamos retirá-la, e esperar que o usuário clique em search":
+  // that was the cover; here, after the cases, the phone has it too.)
+  {
+    const akh = $('.hc-akh', homeGrid), askEl = $('.hc-ask', homeGrid), ansEl = $('.hc-ans', homeGrid), ansIn = $('.ak-out', ansEl);
+    chRow.ask = row;
+    row = clear(row);
+    row += block(akh, row, 1, cols, $('.stu-in', akh));
+    let ac = compact ? 1 : 4;
+    askEl.toggleAttribute('data-margin', ac === 1);
+    let n = block(askEl, row, ac, cols, $('.ak-top', askEl));
+    if (ac > 1) {
+      const i = $('.ak-i', askEl), cs = getComputedStyle(i), pen = document.createElement('canvas').getContext('2d')!;
+      pen.font = \`\${cs.fontWeight} \${cs.fontSize} \${cs.fontFamily}\`;
+      if (pen.measureText(OPEN).width > $('.ak-field', askEl).clientWidth) { ac = 1; askEl.setAttribute('data-margin', ''); n = block(askEl, row, ac, cols, $('.ak-top', askEl)); }
+    }
+    row += n;
+    ansEl.style.display = ansIn.childElementCount ? '' : 'none';
+    if (ansIn.childElementCount) row += block(ansEl, row, ac, cols, ansIn);
+    row += 1;
+  }
   // The second cover: a case the size of the sheet, its film as large as the sheet holds it whole with its words under
   // it; drawn in from smaller as the sheet brings it up (placeHero).
   if (story.hero) {
@@ -1182,8 +1189,190 @@ function layoutHome(): void {
   homeScroll(true);
 }
 
+// ── The home on a desk, set in pixels ─────────────────────────────────────────
+// (Braz, 2026-12-11, of the paper between the role and the reel: "is this extra space cool? I think is a bit too
+// much… make sure we dont have numeros impares, q temos padroes… uma auditoria de produção". Measured that day,
+// tools/probes/spaceaudit.mjs: every part of the home stood on whole rows with a row of paper after it, so the paper
+// between two parts was a row and whatever its last row left: 3 to 31 lines, growing with the window, 7 lines between
+// the role and the reel at 1440 × 900 and 13.5 at 1600 × 1200. The cases had been set in pixels since 2026-11-21, and
+// keep one scale at every window: a line and a half inside a part, three and a half between a head and what it heads,
+// seven between parts. The home now keeps the same, measured from ink to ink: from the last baseline or picture's
+// foot above to the next capitals' top or picture's top.)
+const HOME_HUNG = '.hc-say, .hc-reel, .hc-mast, .hc-lead, .hc-facts, .hc-marks, .hc-work, .hc-akh, .hc-ask, .hc-ans, .hc-stu, .hc-play, .hc-close, .h-end';
+/** Paper, in lines: between a head and what it heads, and between two parts (the cases' own: layoutCase). */
+const UNDER_HEAD = 3.5, BETWEEN_PARTS = 7;
+const inkPen = document.createElement('canvas').getContext('2d')!, inkMetric = new Map<string, { a: number; d: number; cap: number }>();
+/** Where the ink of some parts starts and ends, in pixels from the grid's top: text from its capitals' top to its
+    baseline, pictures, films and drawn marks whole, hairlines. What is not drawn (hidden, or a label clipped to
+    nothing for a screen reader) is not ink. */
+function inkOf(els: HTMLElement[], grid: HTMLElement): { top: number; bottom: number } {
+  const g0 = grid.getBoundingClientRect().top;
+  let top = Infinity, bottom = -Infinity;
+  const take = (a: number, b: number) => { if (b - a > 0.5) { top = Math.min(top, a - g0); bottom = Math.max(bottom, b - g0); } };
+  const shown = (el: Element) => { for (let e: Element | null = el; e && e !== grid; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || (e as HTMLElement).hidden || cs.clipPath.includes('inset(50%')) return false; } return true; };
+  for (const root of els) {
+    if (!shown(root)) continue;
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      if (!n.textContent?.trim()) continue;
+      const el = n.parentElement!;
+      if (el.closest('svg') || !shown(el)) continue;
+      const cs = getComputedStyle(el), k = \`\${cs.fontSize} \${cs.fontFamily}\`;
+      let m = inkMetric.get(k);
+      if (!m) { inkPen.font = \`400 \${cs.fontSize} \${cs.fontFamily}\`; const t = inkPen.measureText('H'); m = { a: t.fontBoundingBoxAscent, d: t.fontBoundingBoxDescent, cap: t.actualBoundingBoxAscent }; inkMetric.set(k, m); }
+      const rg = document.createRange(); rg.selectNodeContents(n);
+      for (const q of rg.getClientRects()) { if (q.width < 1) continue; const base = q.top + (q.height - (m.a + m.d)) / 2 + m.a; take(base - m.cap, base); }
+    }
+    for (const el of root.querySelectorAll<HTMLElement>('img, video, canvas, svg, .ch-mark')) {
+      if (el.parentElement?.closest('svg') || !shown(el)) continue;
+      const q = el.getBoundingClientRect();
+      if (q.width >= 12 && q.height >= 12) take(q.top, q.bottom);
+    }
+    // hairlines: a drawn border, a rule
+    for (const el of [root, ...root.querySelectorAll<HTMLElement>('*')]) {
+      const cs = getComputedStyle(el), bt = parseFloat(cs.borderTopWidth), bb = parseFloat(cs.borderBottomWidth);
+      if (!(bt > 0 && cs.borderTopStyle !== 'none') && !(bb > 0 && cs.borderBottomStyle !== 'none')) continue;
+      if (!shown(el)) continue;
+      const q = el.getBoundingClientRect();
+      if (q.width < 12) continue;
+      if (bt > 0 && cs.borderTopStyle !== 'none') take(q.top, q.top + Math.max(1, bt));
+      if (bb > 0 && cs.borderBottomStyle !== 'none') take(q.bottom - Math.max(1, bb), q.bottom);
+    }
+  }
+  return { top, bottom };
+}
+/** A part with its top y pixels down the sheet across columns c0–c1: on the row y falls in, a margin inside it, as a
+    case's parts stand (layoutCase, \`at\`). Its foot in pixels. */
+function hangAt(el: HTMLElement, y: number, c0: number, c1: number, inner: HTMLElement = el): number {
+  const r0 = Math.floor(y / G.ru + 1e-6) + 1, dy = y - (r0 - 1) * G.ru;
+  el.style.gridArea = \`\${r0} / \${c0} / span 1 / \${c1 + 1}\`;
+  Object.assign(el.style, { marginTop: \`\${dy.toFixed(2)}px\`, alignSelf: 'start' });
+  const h = inner.getBoundingClientRect().height;
+  el.style.gridArea = \`\${r0} / \${c0} / span \${Math.max(1, Math.ceil((dy + h + G.g) / G.ru - 1e-3))} / \${c1 + 1}\`;
+  return y + h;
+}
+/** Parts set \`lines\` of paper under the ink that ends at \`b\`: placed, their ink's top read, placed again by the
+    difference. Their box's top. */
+function follow(b: number, lines: number, els: HTMLElement[], place: (y: number) => void, grid: HTMLElement = homeGrid): number {
+  let y = b + lines * G.lh;
+  place(y);
+  const t = inkOf(els, grid).top;
+  if (Number.isFinite(t) && Math.abs(b + lines * G.lh - t) > 0.25) { y += b + lines * G.lh - t; place(y); }
+  return y;
+}
+function layoutHomeDesk(say: HTMLElement, ws: number, fr: number, cueH: number, W: number, cols: number, moves: boolean, sayP: HTMLElement): void {
+  const fix = (y: number) => y / G.ru + 1; // a part's place as a row, for the ways to it (jumpTo: (row - 1) × ru)
+  // The reel, three and a half lines under the role, as a case's picture under its head.
+  say.style.alignSelf = 'start'; // (its box its words, not its rows: the reel may start inside its last row)
+  let b = inkOf([say], homeGrid).bottom;
+  const y0 = b + UNDER_HEAD * G.lh, restH = ws / REEL_A + G.g + cueH;
+  const whole = y0 + restH <= G.H;
+  // (its stand as tall as the film at rest and its cue: the film drawn larger at the top of the sheet runs over it)
+  { const r0 = Math.floor(y0 / G.ru) + 1, dy = y0 - (r0 - 1) * G.ru; reelEl.style.gridArea = \`\${r0} / 1 / span \${Math.max(1, Math.ceil((dy + restH + G.g) / G.ru - 1e-3))} / \${cols + 1}\`; Object.assign(reelEl.style, { marginTop: \`\${dy.toFixed(2)}px\`, alignSelf: 'start' }); }
+  reelPin.style.height = \`\${restH.toFixed(2)}px\`;
+  const grows = !whole && moves && ws < W - 0.5;
+  const centred = (w: number) => ({ x: (W - w) / 2, w });
+  reelGeo = { travel: grows ? y0 : 0, top: y0, W, s: centred(grows ? W : ws), e: centred(ws) };
+  Object.assign(reelFilm.style, { left: \`\${reelGeo.s.x}px\`, top: '0', width: \`\${reelGeo.s.w}px\`, height: \`\${reelGeo.s.w / REEL_A}px\` });
+  // the reel at rest: the film at its size, its cue under it (the cue's own ink read where it stands: only its place moves)
+  { const cq = reelCue.getBoundingClientRect().top - homeGrid.getBoundingClientRect().top; b = y0 + ws / REEL_A + G.g + (inkOf([reelCue], homeGrid).bottom - cq); }
+  // Who: the label, the paragraph, the facts side by side; then the companies' marks.
+  const mast = $('.hc-mast', homeGrid), lead = $('.hc-lead', homeGrid), facts = $('.hc-facts', homeGrid), marks = $('.hc-marks', homeGrid);
+  let ln = 5;
+  while (ln > 3 && (ln * G.cu - G.g) / letter() > 75) ln--;
+  const yA = follow(b, BETWEEN_PARTS, [mast, lead, facts], (y) => { hangAt(mast, y, 1, 3, $('.hm-in', mast)); hangAt(lead, y, 4, 3 + ln, $('.hl-in', lead)); hangAt(facts, y, 10, 12, $('.hf-in', facts)); });
+  chRow.about = fix(yA);
+  b = inkOf([mast, lead, facts], homeGrid).bottom;
+  follow(b, BETWEEN_PARTS, [marks], (y) => hangAt(marks, y, 1, cols, $('.hk-in', marks)));
+  b = inkOf([marks], homeGrid).bottom;
+  // Selected work: its section stands for the travel while the cases open, the sheet held (fitPicks); its ink ends
+  // where the last case's ends once it is open and the sheet lets the section go.
+  const sec = $('.hc-work', homeGrid), pin = $('.hp-pin', sec);
+  let pr = 0;
+  const yW = follow(b, BETWEEN_PARTS, [$('.hp-in', sec)], (y) => {
+    const r0 = Math.floor(y / G.ru + 1e-6) + 1;
+    if (r0 !== pr) { fitPicks(r0, cols, UNDER_HEAD); pr = r0; }
+    Object.assign(sec.style, { marginTop: \`\${(y - (r0 - 1) * G.ru).toFixed(2)}px\`, alignSelf: 'start' });
+    pickGeo.top = y;
+  });
+  chRow.work = fix(yW);
+  // (the first case's ink, its name or its picture, read where it stands, and the list moved by what is left over)
+  {
+    drawPicks(0, true);
+    const want = inkOf([$('.hp-in', sec)], homeGrid).bottom + UNDER_HEAD * G.lh, got = inkOf([pickEls[0]], homeGrid).top;
+    if (Number.isFinite(got) && Math.abs(want - got) > 0.25) { pickGeo.y0 += want - got; drawPicks(0, true); }
+  }
+  {
+    if (pickGeo.moves) drawPicks(pickEls.length - 1, true);
+    const p0 = pin.getBoundingClientRect().top - homeGrid.getBoundingClientRect().top, inPin = inkOf([pin], homeGrid).bottom - p0;
+    b = pickGeo.moves ? yW + sec.getBoundingClientRect().height - pin.getBoundingClientRect().height + inPin : inkOf([sec], homeGrid).bottom;
+    // the held sheet and the section both end where its ink ends, by the same amount, so the travel is the same and
+    // no empty box of it stands over what comes next
+    if (pickGeo.moves) {
+      // (the frame holds every state: the case open at each step has a height of its own)
+      let most = inPin;
+      for (let i = 0; i < pickEls.length - 1; i++) { drawPicks(i, true); most = Math.max(most, inkOf([pin], homeGrid).bottom - p0); }
+      const ph = pin.getBoundingClientRect().height, cut = Math.max(0, ph - Math.ceil(most + G.g));
+      if (cut > 0) { pin.style.height = \`\${(ph - cut).toFixed(2)}px\`; sec.style.height = \`\${(sec.getBoundingClientRect().height - cut).toFixed(2)}px\`; }
+    }
+  }
+  // Ask: its head, the line three and a half lines under it, an answer under the line.
+  {
+    const akh = $('.hc-akh', homeGrid), askEl = $('.hc-ask', homeGrid), ansEl = $('.hc-ans', homeGrid), ansIn = $('.ak-out', ansEl);
+    const yK = follow(b, BETWEEN_PARTS, [akh], (y) => hangAt(akh, y, 1, cols, $('.stu-in', akh)));
+    chRow.ask = fix(yK);
+    b = inkOf([akh], homeGrid).bottom;
+    let ac = 4;
+    askEl.toggleAttribute('data-margin', false);
+    const field = () => { const i = $('.ak-i', askEl), cs = getComputedStyle(i), fs = parseFloat(cs.fontSize), lh = parseFloat(cs.lineHeight) || fs * 1.2; return $('.ak-field', askEl).getBoundingClientRect().top - homeGrid.getBoundingClientRect().top + riseOf(fs, lh); };
+    const placeAsk = (y: number) => {
+      hangAt(askEl, y, ac, cols, $('.ak-top', askEl));
+      const i = $('.ak-i', askEl), cs = getComputedStyle(i), pen = document.createElement('canvas').getContext('2d')!;
+      pen.font = \`\${cs.fontWeight} \${cs.fontSize} \${cs.fontFamily}\`;
+      if (ac > 1 && pen.measureText(OPEN).width > $('.ak-field', askEl).clientWidth) { ac = 1; askEl.setAttribute('data-margin', ''); hangAt(askEl, y, ac, cols, $('.ak-top', askEl)); }
+    };
+    // (the line's ink is its question, typed out only once it is seen: its capitals' top is read off the field)
+    let y = b + UNDER_HEAD * G.lh;
+    placeAsk(y);
+    y += b + UNDER_HEAD * G.lh - field();
+    placeAsk(y);
+    let foot = y + $('.ak-top', askEl).getBoundingClientRect().height;
+    ansEl.style.display = ansIn.childElementCount ? '' : 'none';
+    if (ansIn.childElementCount) foot = hangAt(ansEl, foot, ac, cols, ansIn);
+    b = inkOf([askEl, ansEl], homeGrid).bottom;
+  }
+  // Selected experiments: their head, and the films three and a half lines under it.
+  {
+    const pl = $('.hc-play', homeGrid), su = $('.hc-stu', homeGrid);
+    chRow.play = fix(follow(b, BETWEEN_PARTS, [su], (y) => hangAt(su, y, 1, cols, $('.stu-in', su))));
+    b = inkOf([su], homeGrid).bottom;
+    follow(b, UNDER_HEAD, [pl], (y) => hangAt(pl, y, 1, cols, $('.hy-grid', pl)));
+    b = inkOf([pl], homeGrid).bottom;
+  }
+  // The close: the last sheet, seven lines under the experiments; its paragraph at the window's top once it is reached,
+  // the foot at the window's foot (paper between where the window is taller than both; three and a half lines at
+  // least).
+  const closeEl = $('.hc-close', homeGrid), closeIn = $('.hcl-in', closeEl), endEl = $('.h-end', homeGrid);
+  {
+    const c0 = 4, t = $('.hcl-t', closeIn);
+    closeIn.style.paddingLeft = '';
+    closeIn.style.setProperty('--cl-fs', sayP.style.fontSize || '');
+    closeIn.style.setProperty('--cl-lh', sayP.style.lineHeight || '');
+    t.style.maxWidth = \`\${(Math.min(8, cols - c0 + 1) * G.cu - G.g).toFixed(2)}px\`;
+    t.style.marginTop = '';
+    { const cs = getComputedStyle(t), fs = parseFloat(cs.fontSize), lh = parseFloat(cs.lineHeight) || fs * 1.2; t.style.marginTop = \`\${(-riseOf(fs, lh)).toFixed(2)}px\`; }
+    const yC = follow(b, BETWEEN_PARTS, [closeEl], (y) => hangAt(closeEl, y, c0, cols, closeIn));
+    chRow.close = chRow.contact = fix(yC);
+    const inkC = inkOf([closeEl], homeGrid).bottom, footH = $('.he-in', endEl).getBoundingClientRect().height;
+    const yE = Math.max(yC + G.H - footH, inkC + UNDER_HEAD * G.lh);
+    const end = hangAt(endEl, yE, 1, cols, $('.he-in', endEl));
+    homeRows = Math.max(Math.ceil((end + G.g) / G.ru - 1e-3), G.rows);
+  }
+  homeScroll(true);
+}
+
 /** How many row units a block of whole lines needs. */
-const rowsFor = (el: HTMLElement) => Math.max(1, Math.ceil((el.getBoundingClientRect().height - 1) / G.ru));
+const rowsFor =(el: HTMLElement) => Math.max(1, Math.ceil((el.getBoundingClientRect().height - 1) / G.ru));
 /** The width a picture of Work's rows stands at in its cell: its columns', or less where the rows are too few
     for its height under \`above\` of paper. */
 const thumbW = (cell: HTMLElement, a: number, above: number): number => {
@@ -1398,6 +1587,7 @@ function layoutContact(): void {
   park(contactGrid);
   const head = $('.ct-head', contactGrid), pic = $('.ct-pic', contactGrid), say = $('.ct-say', contactGrid), open = $('.ct-open', contactGrid), write = $('.ct-write', contactGrid), xp = $('.ct-xp', contactGrid);
   head.style.gridArea = \`1 / 1 / span 1 / span \${cols}\`;
+  head.style.alignSelf = compact ? '' : 'start'; // (on a desk its box its words, read for the paper under it)
   const at = (el: HTMLElement, y: number, h: number, ca: number, cb: number) => {
     const r0 = Math.floor(y / ru) + 1, dy = y - (r0 - 1) * ru, n = Math.max(1, Math.ceil((dy + h + g) / ru));
     el.style.gridArea = \`\${r0} / \${ca} / span \${n} / \${cb + 1}\`;
@@ -1408,26 +1598,29 @@ function layoutContact(): void {
     Object.assign(el.style, { marginTop: '', height: '', alignSelf: 'start' });
     return inner.getBoundingClientRect().height;
   };
-  // the portrait, whole, in its own proportion
-  const capH = lh * 1.5, room = compact ? Infinity : (G.rows - 1) * ru - g - capH;
+  // the portrait, whole, in its own proportion; on a desk its top and the sentence's capitals three and a half lines
+  // under the title's ink, as every head stands over what it heads (2026-12-11; until then on the second row, three and
+  // a half to six and a half lines under it by the window), its foot still the first sheet's
+  const top0 = compact ? ru : inkOf([head], contactGrid).bottom + UNDER_HEAD * lh;
+  const capH = lh * 1.5, room = compact ? Infinity : G.rows * ru - g - top0 - capH;
   let ph = 0;
   const setPic = (pc: number) => {
     ph = Math.min((pc * cu - g) / contact.portrait.a, room);
     const pw = ph * contact.portrait.a;
     Object.assign($('.ct-ph', pic).style, { width: \`\${pw.toFixed(2)}px\`, height: \`\${ph.toFixed(2)}px\` });
     $('.ct-cap', pic).style.width = \`\${pw.toFixed(2)}px\`;
-    at(pic, ru, ph + capH, 1, pc);
+    at(pic, top0, ph + capH, 1, pc);
   };
   setPic(compact ? cols : 4);
   // who, beside it (under it on a phone)
   const c0 = compact ? 1 : 6;
-  let y = compact ? ru + ph + capH + 2 * lh : ru;
+  let y = compact ? top0 + ph + capH + 2 * lh : top0;
   let sh = high(say, c0, cols, $('.cs-in', say));
   // A tablet upright: where the sentence beside the portrait would run far past its foot (a narrow column, a great
   // many short lines), the portrait stands on half the sheet and the sentence under it, across the sheet (found at
   // 820 × 1180, 2026-11-28).
   const under = !compact && sh > (ph + capH) * 1.25;
-  if (under) { setPic(6); y = ru + ph + capH + 2 * lh; sh = high(say, 1, cols, $('.cs-in', say)); at(say, y, sh, 1, cols); }
+  if (under) { setPic(6); y = top0 + ph + capH + 2 * lh; sh = high(say, 1, cols, $('.cs-in', say)); at(say, y, sh, 1, cols); }
   else at(say, y, sh, c0, cols);
   // The way down (Braz, 2026-11-29: "No about, como temos um fit perfeito ali, deixa uma seta apontando para baixo,
   // alinhado à esquerda do headline"): where the portrait and the sentence share the first sheet, an arrow in the
@@ -1448,7 +1641,7 @@ function layoutContact(): void {
       a.style.transform = \`translateX(\${(ar.actualBoundingBoxLeft - first.actualBoundingBoxLeft).toFixed(2)}px)\`;
       const box = down.getBoundingClientRect(), base = $('.cd-base', down).getBoundingClientRect().top - box.top;
       const foot = base + ar.actualBoundingBoxDescent, inkTop = base - ar.actualBoundingBoxAscent, h = box.height;
-      const top = ru + ph - foot;
+      const top = top0 + ph - foot;
       if (top + inkTop < y + sh + 2 * lh) down.hidden = true;
       else at(down, top, h, c0, cols);
     }
@@ -1483,9 +1676,9 @@ function layoutContact(): void {
       // the right margin, from a line over the sentence to a line before the next part (it never comes down into it).
       // The flag at rest: its left edge on the sentence's, nine tenths of the sentence's width (less where the room down
       // to the next part is short), its middle about midway between the sentence's middle and the portrait's foot.
-      const limit = Math.max(ru + ph + capH, y + sh) + 2 * lh, top = Math.max(ru, y - lh), tall = limit - top;
+      const limit = Math.max(top0 + ph + capH, y + sh) + 2 * lh, top = Math.max(top0, y - lh), tall = limit - top;
       const sw = (cols - c0 + 1) * cu - g, fw = Math.min(sw * 0.9, ((limit - (y + sh * 0.3)) / 1.35) * 1.43), fh = fw / 1.43;
-      const mid = Math.min((y + sh * 0.55 + ru + ph + capH) / 2, limit - fh * 0.68);
+      const mid = Math.min((y + sh * 0.55 + top0 + ph + capH) / 2, limit - fh * 0.68);
       at(fl, top, tall, c0 - 1, cols);
       Object.assign(fl.style, { marginLeft: '', width: '', justifySelf: '' });
       const frame = { x: cu, cy: mid - top, w: fw };
@@ -1494,31 +1687,39 @@ function layoutContact(): void {
   }
   // his story, a part to a place: its name and years in the margin, his words on the body, on a measure that reads
   // (six columns of the twelve), each part under the last
-  y = compact || under ? y + sh + flagRoom + 3 * lh : Math.max(ru + ph + capH, y + sh) + 3 * lh;
+  y = compact || under ? y + sh + flagRoom + 3 * lh : Math.max(top0 + ph + capH, y + sh) + 3 * lh;
   const t0 = compact ? 1 : 6, t1 = compact ? cols : 11;
-  const setParts = (sel: string) => {
-    for (const part of $$<HTMLElement>(sel, contactGrid)) {
+  // (on a desk since 2026-12-11 the paper is read from ink to ink, on the scale of the home and the cases: three and a
+  // half lines between two parts of one kind, seven between one kind and the next. Until then three, four and three
+  // and one lines between boxes, which read as 3.5, 4.5 and 5 lines: tools/probes/spaceaudit.mjs)
+  let prev: HTMLElement[] = [];
+  /** Set what comes next: on a desk \`lines\` of paper under the ink of what stood last; on a phone where y is. */
+  const next = (lines: number, els: HTMLElement[], place: (y: number) => void) => {
+    if (!compact && prev.length) y = follow(inkOf(prev, contactGrid).bottom, lines, els, place, contactGrid); else place(y);
+    prev = els;
+  };
+  const setParts = (sel: string, first: number) => {
+    $$<HTMLElement>(sel, contactGrid).forEach((part, i) => {
       const h0 = part.querySelector<HTMLElement>('.ab-h')!, t = part.querySelector<HTMLElement>('.ab-t')!;
       part.style.display = 'contents';
       const hh = high(h0, 1, compact ? cols : 4, h0.querySelector<HTMLElement>('.abh-in')!);
-      at(h0, y, hh, 1, compact ? cols : 4);
-      const ty = compact ? y + hh + lh / 2 : y;
       const th = high(t, t0, t1, t.querySelector<HTMLElement>('.abt-in')!);
-      at(t, ty, th, t0, t1);
-      y = Math.max(y + hh, ty + th) + 3 * lh;
-    }
+      const off = compact ? hh + lh / 2 : 0;
+      next(i ? UNDER_HEAD : first, [h0, t], (yy) => { at(h0, yy, hh, 1, compact ? cols : 4); at(t, yy + off, th, t0, t1); });
+      y = Math.max(y + hh, y + off + th) + 3 * lh;
+    });
   };
-  setParts('.ab-p:not([data-after])');
+  setParts('.ab-p:not([data-after])', BETWEEN_PARTS);
   // Experience, the résumé, across the sheet
   const xh = high(xp, 1, cols, $('.xp-in', xp));
-  at(xp, y, xh, 1, cols);
+  next(BETWEEN_PARTS, [xp], (yy) => at(xp, yy, xh, 1, cols));
   y += xh + 4 * lh;
   // how he works, after what he did
-  setParts('.ab-p[data-after]');
+  setParts('.ab-p[data-after]', BETWEEN_PARTS);
   y += lh;
   // what he is open to, and the way to write, on the body
   const oh = high(open, c0, cols, $('.co-in', open));
-  at(open, y, oh, c0, cols);
+  next(BETWEEN_PARTS, [open], (yy) => at(open, yy, oh, c0, cols));
   y += oh + 3 * lh;
   // the address as large as its column holds it on one line
   const mail = $<HTMLAnchorElement>('.cw-mail a', write);
@@ -1527,7 +1728,7 @@ function layoutContact(): void {
   const roomW = mail.parentElement!.clientWidth, wide = mail.scrollWidth;
   if (wide > roomW) mail.style.fontSize = \`\${((parseFloat(getComputedStyle(mail).fontSize) * roomW) / wide - 0.5).toFixed(2)}px\`;
   const wh = high(write, c0, cols, $('.cw-in', write));
-  at(write, y, wh, c0, cols);
+  next(BETWEEN_PARTS, [write], (yy) => at(write, yy, wh, c0, cols));
 }
 
 /** Articles: the title in the paper of its first row, as Work's; his line under it on the columns the story's
@@ -1541,6 +1742,8 @@ function layoutArticles(): void {
   park(articlesGrid);
   const head = $('.a-head', articlesGrid), intro = $('.a-intro', articlesGrid), list = $('.a-list', articlesGrid), end = $('.c-end', articlesGrid);
   head.style.gridArea = \`1 / 1 / span 1 / span \${cols}\`;
+  for (const el of [head, intro, list, end, ...$$<HTMLElement>('.at', list)]) Object.assign(el.style, { marginTop: '', alignSelf: '', height: '' });
+  if (!compact) { layoutArticlesDesk(head, intro, list, end, cols); return; }
   let row = 2;
   // his line stands over the pieces as a standfirst does, with a row of paper under it
   row += block(intro, row, compact ? 1 : 4, compact ? cols : 9, $('.ai-in', intro)) + 1;
@@ -1569,6 +1772,47 @@ function layoutArticles(): void {
   const last = compact ? row : Math.max(row, G.rows);
   end.style.gridArea = \`\${last} / 1 / span 1 / span \${cols}\`;
   articlesRows = last;
+}
+
+/** Articles on a desk, set in pixels as the home and the cases are (2026-12-11, the paper audit: on whole rows the
+    paper between his line and the pieces ran from 6 to 14 lines by the window, and between two lines of pieces the
+    same): his line three and a half lines under the title, the pieces seven under it, seven lines between one line of
+    pieces and the next, the way back seven under the last. */
+function layoutArticlesDesk(head: HTMLElement, intro: HTMLElement, list: HTMLElement, end: HTMLElement, cols: number): void {
+  head.style.alignSelf = 'start';
+  let b = inkOf([head], articlesGrid).bottom;
+  follow(b, UNDER_HEAD, [intro], (y) => hangAt(intro, y, 4, 9, $('.ai-in', intro)), articlesGrid);
+  b = inkOf([intro], articlesGrid).bottom;
+  // the pieces, in lines, inside the list's own rows (its top is their 0)
+  const tiles = $$<HTMLElement>('.at', list);
+  list.style.gridArea = \`1 / 1 / span 1 / span \${cols}\`;
+  const lines: HTMLElement[][] = [];
+  for (let i = 0; i < tiles.length;) {
+    const k = tiles[i].dataset.kind, n = k === 'lead' ? 1 : k === 'half' ? 2 : 3, set = tiles.slice(i, i + Math.min(n, tiles.length - i));
+    set.forEach((t) => t.style.setProperty('--n', String(cols / n)));
+    lines.push(set);
+    i += set.length;
+  }
+  const lineAt = (set: HTMLElement[], y: number) => set.forEach((t, j) => {
+    const w = Number(t.style.getPropertyValue('--n')), r0 = Math.floor(y / G.ru + 1e-6) + 1, dy = y - (r0 - 1) * G.ru;
+    t.style.gridArea = \`\${r0} / \${1 + j * w} / span 1 / span \${w}\`;
+    Object.assign(t.style, { marginTop: \`\${dy.toFixed(2)}px\`, alignSelf: 'start' });
+    const h = $('.at-a', t).getBoundingClientRect().height;
+    t.style.gridArea = \`\${r0} / \${1 + j * w} / span \${Math.max(1, Math.ceil((dy + h + G.g) / G.ru - 1e-3))} / span \${w}\`;
+  });
+  let foot = 0;
+  lines.forEach((set, i) => {
+    if (!i) lineAt(set, 0);
+    else follow(foot, BETWEEN_PARTS, set, (y) => lineAt(set, y), list);
+    foot = inkOf(set, list).bottom;
+  });
+  const boxFoot = Math.max(...tiles.map((t) => t.getBoundingClientRect().bottom)) - list.getBoundingClientRect().top;
+  const yL = follow(b, BETWEEN_PARTS, [tiles[0]], (y) => { hangAt(list, y, 1, cols); list.style.height = \`\${boxFoot.toFixed(2)}px\`; hangAt(list, y, 1, cols); }, articlesGrid);
+  b = yL + foot;
+  let yE = follow(b, BETWEEN_PARTS, [end], (y) => hangAt(end, y, 1, cols), articlesGrid);
+  if (yE < (G.rows - 1) * G.ru) { yE = (G.rows - 1) * G.ru; hangAt(end, yE, 1, cols); } // never above the first sheet's last row
+  const eb = yE + end.getBoundingClientRect().height;
+  articlesRows = Math.max(Math.ceil((eb + G.g) / G.ru - 1e-3), G.rows);
 }
 
 // ── A piece of Articles, on a page of its own ─────────────────────────────────
@@ -2147,7 +2391,10 @@ function layoutCase(id: CaseId): void {
         // lines and a quarter, four rows of facts with one of them on two lines; so turning from case to case the
         // picture keeps its size, its place only following the head)
         const f = figs[0], top = Math.round(y + GAP), sh = shapeOf(f.m), room = clamp(G.H - Math.round(Math.max(y, HEAD_LINES * lh) + GAP), 4 * ru - g, 7 * ru - g);
-        const h = f.m.tall ? G.H : Math.min(room, Math.max(4 * ru - g, Math.ceil(sharpOf(f.m) / sh.a))); // no taller than its own pixels fill
+        // (and no taller than it stands across the sheet: on a tall, narrow window, 820 × 1180, the room was taller than
+        // the film across the sheet, and the film stood at the foot of it, twenty lines of paper over it; 2026-12-11)
+        const across = f.m.tall || !isPic(f.m) ? Infinity : Math.ceil(Math.min(12 * cu - g, sharpOf(f.m)) / sh.a) + (site.captions ? lh : 0);
+        const h = f.m.tall ? G.H : Math.min(room, across, Math.max(4 * ru - g, Math.ceil(sharpOf(f.m) / sh.a))); // no taller than its own pixels fill
         at(figEls[f.n - 1], top, h, 1, 12);
         figRow[f.n - 1] = { row: top / ru + 1, r: (h + g) / ru, col: 1, c: 12 };
         y = top + h;
@@ -2240,7 +2487,13 @@ function layoutCase(id: CaseId): void {
           if (capTop) top = Math.round(yb + hks + GAP);
           // (a graph across the sheet: its caption under it, on the lines it needs)
           let h = r.h;
+          // (no taller than the picture stands: one held to its own pixels, narrower than the sheet, is shorter too, and
+          // stood at the foot of a taller box under a line of paper too many; 2026-12-11, the paper audit, at 1600 × 1200)
+          { const m0 = rest[r.is[0]].m; if (isPic(m0)) h = Math.min(h, Math.ceil(Math.min(12 * cu - g, sharpOf(m0)) / shapeOf(m0).a)); }
           // (a picture across the window: its caption under it; it stands as every picture does, out to the edges)
+          // (a drawing given the window's height for what it holds, Dotetsu's Counted, that says it holds less: only
+          // what it says, never paper inside its frame; 2026-12-11, the paper audit: eighteen lines under the index)
+          { const m0 = rest[r.is[0]].m, nd = Number(fes[0].querySelector<HTMLElement>(':scope > .plate')?.dataset.need) || 0; if (m0.tall && isWire(m0.diagram) && nd > 0 && nd < h) h = nd; }
           if (isPic(rest[r.is[0]].m)) { bare(fes[0]); at(fes[0], top, h + lh, 1, 12); h += capLines(fes[0]) * lh; }
           else if (rest[r.is[0]].m.kind !== 'run') { bare(fes[0]); at(fes[0], top, h, 1, 12); const n = capLines(fes[0]); h += n * lh; setLines(fes[0], n); hung.add(fs[0].n); }
           at(fes[0], top, h, 1, 12);
@@ -2338,9 +2591,14 @@ function layoutCase(id: CaseId): void {
       if (ki) { high(ki, 1, 12); fitImpact(ki); const t = Math.round(foot + GAP), h = high(ki, 1, 12); at(ki, t, h, 1, 12); foot = t + h; }
       y = foot;
     });
-    end = Math.max(Math.ceil((y + SEC) / ru) + 1, G.rows);
+    // (the way to the neighbours a section's paper under the last part, in pixels as every part above it, and never
+    // above the first sheet's last row; until 2026-12-11 on the row after the next whole row, its signs at that row's
+    // foot: 9.6 to 18.5 lines of paper, by the window. tools/probes/spaceaudit.mjs)
+    const ce = $('.c-end', grid), eh = high(ce, 1, cols), t = Math.max(Math.round(y + SEC + 0.75 * lh), (G.rows - 1) * ru);
+    at(ce, t, eh, 1, cols);
+    end = Math.max(Math.ceil((t + eh + g) / ru - 1e-3), G.rows);
   }
-  $('.c-end', grid).style.gridArea = \`\${end} / 1 / span 1 / span \${cols}\`;
+  if (compact) $('.c-end', grid).style.gridArea = \`\${end} / 1 / span 1 / span \${cols}\`;
   // A panel of words whose lines do not fit sets them at the reading size, each meaning under its line. On one
   // column its rows are then as tall as what they hold, and the panel says how tall that makes it (need.ts): whether
   // it fits is read there from what its lines measure against the row its kind gives, never from the height it has.
@@ -3301,12 +3559,14 @@ let pickGeo = {
 };
 /** Set selected work on the rows from \`row\`: the head, the names, each picture at its largest and where it is at
     the size of a capital and open; the rows the section takes. */
-function fitPicks(row: number, cols: number): number {
+function fitPicks(row: number, cols: number, headGap?: number): number {
   const sec = $('.hc-work', homeGrid), pin = $('.hp-pin', sec), head = $('.hp-in', sec);
   const compact = isCompact(), moves = !isReduced(), n = pickEls.length, W = cols * G.cu - G.g, sheetH = G.rows * G.ru - G.g;
+  sec.style.height = ''; // (set by layoutHomeDesk to where its ink ends)
   sec.style.gridArea = \`\${row} / 1 / span 1 / \${cols + 1}\`;
   // The names start on the first row line that leaves a line of paper under the head.
-  const names = pickEls.map((el) => $('.hp-t', el)), x0 = compact ? 0 : 3 * G.cu, y0 = Math.max(1, Math.ceil((head.getBoundingClientRect().height + G.lh - 1) / G.ru)) * G.ru;
+  const names = pickEls.map((el) => $('.hp-t', el)), x0 = compact ? 0 : 3 * G.cu;
+  let y0 = Math.max(1, Math.ceil((head.getBoundingClientRect().height + G.lh - 1) / G.ru)) * G.ru;
   const as = pickEls.map((el) => Number($('.t-img', el).dataset.a) || 1);
   const caps = pickEls.map((el) => $('.hp-x', el));
   // The names in the fourth size, unless the longest with its picture after it is wider than the columns: then all
@@ -3323,6 +3583,12 @@ function fitPicks(row: number, cols: number): number {
     names.forEach((t) => { t.style.fontSize = \`\${fs}px\`; });
   }
   const capH = fs * FM.cap, space = 0.25 * fs;
+  // (on a desk since 2026-12-11 the first name's capitals stand \`headGap\` lines under the head's ink, as every head stands
+  // over what it heads on the home and in the cases (layoutHomeDesk); before, on the first row line a line under it)
+  if (headGap !== undefined) {
+    const t0 = getComputedStyle(names[0]), hb = inkOf([head], homeGrid).bottom + homeGrid.getBoundingClientRect().top - sec.getBoundingClientRect().top;
+    y0 = hb + headGap * G.lh - riseOf(fs, parseFloat(t0.lineHeight) || rest);
+  }
   const wordOf = (t: HTMLElement) => { if (asPage.includes(t) || !t.firstChild) return t.getBoundingClientRect().width; const r = document.createRange(); r.selectNodeContents(t.firstChild); return r.getBoundingClientRect().width; };
   const ends = names.map((t) => x0 + wordOf(t) + space);
   /** The lines the case's line takes at a width. */
@@ -3684,12 +3950,13 @@ isleOut.append($('.ak-pan', askEl));
 // .isle[data-answers])
 { const out = isleOut.querySelector<HTMLElement>('.ak-out'); if (out) new MutationObserver(() => isle.toggleAttribute('data-answers', out.childElementCount > 0)).observe(out, { childList: true }); }
 for (const ev of ['pointerdown', 'input'] as const) isleForm.addEventListener(ev, () => isleForm.setAttribute('data-armed', ''));
-const AFTER_COVER = '.hc-reel, .hc-mast, .hc-lead, .hc-facts, .hc-marks, .hc-work, .hc-quote, .hc-close, .hc-xp, .ch-head, .ch-text, .ch-route, .h-end';
-/** Ask on the cover: the answer takes room under the line, and what stands under the cover moves down to give it: the
-    sheet laid out again, everything after the cover drawn from where it stood to where it stands now. Then the sheet
+// (what stands under the home's line, after Selected work since 2026-12-11; until then everything after the cover)
+const AFTER_ASK = '.hc-hero, .hc-stu, .hc-play, .hc-close, .ch-head, .ch-text, .ch-route, .h-end';
+/** Ask on the home: the answer takes room under the line, and what stands under it moves down to give it: the
+    sheet laid out again, everything after the line drawn from where it stood to where it stands now. Then the sheet
     glides down as far as the answer needs to be read whole, never so far that its question leaves the window. */
 function askGrow(change: () => void): void {
-  const after = $$<HTMLElement>(AFTER_COVER, homeGrid).filter(laidOut), y0 = after.map((el) => el.getBoundingClientRect().top);
+  const after = $$<HTMLElement>(AFTER_ASK, homeGrid).filter(laidOut), y0 = after.map((el) => el.getBoundingClientRect().top);
   change();
   layoutView('home');
   drawMarks();
@@ -3705,7 +3972,7 @@ function askGrow(change: () => void): void {
   const need = r.top + x.scrollHeight - (pr.bottom - G.ru), room = r.top - top;
   if (need > 0) glideTo(homePan, homePan.scrollTop + Math.min(need, Math.max(0, room)));
 }
-const coverAsk = mountAsk($('.hc-ask', homeGrid), { act: askAct, from: () => undefined, shut: () => {}, grow: askGrow }, 'cover');
+const coverAsk = mountAsk($('.hc-ask', homeGrid), { act: askAct, from: () => undefined, shut: () => {}, grow: askGrow }, 'cover', story.ask.qs);
 $('.hc-ans', homeGrid).append($('.hc-ask .ak-out', homeGrid)); // the answer has rows of its own, under the line
 function askOpen(): boolean { return askSheet.isOpen; }
 function openAsk(q?: string): void {
@@ -5386,7 +5653,15 @@ function onResize(): void {
 addEventListener('resize', onResize);
 // a drawing has said how tall it stands (need.ts): the sheet is set again round it
 let needRaf = 0;
-document.addEventListener('fig:need', () => { cancelAnimationFrame(needRaf); needRaf = requestAnimationFrame(() => { if (isCompact()) relayout(); }); });
+// (on a desk a case is set again only where a drawing given more than it holds says so: layoutCase, isWire; 2026-12-11)
+document.addEventListener('fig:need', (e) => {
+  const p = e.target as HTMLElement;
+  cancelAnimationFrame(needRaf);
+  needRaf = requestAnimationFrame(() => {
+    if (isCompact()) relayout();
+    else if (isCase(view) && p.closest('.view.on') && Number(p.dataset.need) > 0 && Number(p.dataset.need) + 2 < p.getBoundingClientRect().height) { layoutView(view); syncCase(true); }
+  });
+});
 compactMQ.addEventListener('change', () => { if (isCompact()) stopTool(); onResize(); });
 
 // ── Boot ──────────────────────────────────────────────────────────────────────

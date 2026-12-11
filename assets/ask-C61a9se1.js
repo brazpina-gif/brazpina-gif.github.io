@@ -1500,6 +1500,14 @@ function answer(raw: string, st: AskState): Reply {
         return { say: T(\`\${name}: the site doesn’t say what went wrong.\`, \`\${name}: o site não diz o que deu errado.\`), rows: [back] };
       }
       if (asks('why')) { const c = overview(id, 'context', sec); if (c) return { say: \`\${name}. The context: \${end(c)}\`, rows: [back] }; }
+      // (how a case was made, where it has no approach written, as none has since the overviews were cut to Context, Role
+      //  and Outcome on 2026-11-23: the story's own start, the first part that tells something, two of its sentences,
+      //  with the parts as rows. Until 2026-12-11 it was the parts' names alone, "It is told in 13 parts", for "how did
+      //  he build Dotetsu?", one of the questions the home now offers after Selected work.)
+      if (asks('how') && !sec && !overview(id, 'approach')) {
+        const ps = partsOf(id), told = ps.map((s) => ({ s, xs: SENTS.filter((x) => x.id === id && x.sec === s.id && x.field === 'text') })).find((x) => x.xs.length);
+        if (told) return { say: \`\${name}, “\${told.s.title}”: “\${told.xs.slice(0, 2).map((x) => x.s).join(' ')}”\`, rows: [partRow(id, told.s.id), ...ps.filter((s) => s.id !== told.s.id).slice(0, 4).map((s) => partRow(id, s.id))] };
+      }
       if (asks('how')) { const a = overview(id, 'approach', sec), ps = partsOf(id); if (a || ps.length) return { say: \`\${name}.\${a ? \` The approach: \${end(a)}\` : ''}\${ps.length && !sec ? \` It is told in \${count(ps.length, 'part')}: \${and(ps.slice(0, 5).map((s) => s.title))}\${ps.length > 5 ? ', and more' : ''}.\` : ''}\`, rows: sec ? [back] : ps.slice(0, 6).map((s) => partRow(id, s.id)) }; }
       if (asks('tools')) { const ts = toolsOf(id); return ts.length ? { say: \`\${name} names \${and(ts.map((x) => x.t.name))}. \${ts[0].at[0].s.s}\`, rows: [back] } : { say: \`\${name}: the case doesn’t name its tools.\`, rows: [back] }; }
       if (asks('parts') && !sec) { const ps = partsOf(id); return ps.length ? { say: \`\${name}, in \${count(ps.length, 'part')}:\`, rows: listed(ps.map((s) => partRow(id, s.id)), name) } : { say: \`\${name} is told in one part.\`, rows: [back] }; }
