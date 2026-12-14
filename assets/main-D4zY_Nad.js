@@ -1,6 +1,7 @@
 var e=`import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import './styles.css';
+import './drafts'; // a case still being made, in the dev server only and only when asked for: before anything reads the cases
 import { site, home, story, cases, experiments, studies, live, notes, tools, work, articles, contact, people, places, resume, type CaseId, type Media, type Tool, type Live } from './content';
 import { stageHigh } from './uistage';
 import { mountAsk, OPEN } from './askui';
